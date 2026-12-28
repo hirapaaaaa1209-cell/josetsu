@@ -392,21 +392,35 @@ function drawDay(){
 }
 const copy=async t=>{try{await navigator.clipboard.writeText(t);toast('コピーしました。LINEなどに貼り付けてください')}catch{dialog('この文章をコピーしてください',el('textarea',{value:t,rows:6}),el('div',{class:'acts'},el('button',{onclick:()=>$('dlg').close()},'閉じる')))}};
 const norm=s=>s.normalize('NFKC').replace(/\s/g,'');
-function parseDispatch(txt){ // 配車表アプリの「文章をコピー」を読む
-  const out={},bad=[];let m='';
-  const fm=n=>machines().find(x=>norm(full(x))===norm(n))||(l=>l.length===1&&l[0])(machines().filter(x=>norm(x.name)===norm(n))),fp=n=>people().find(x=>norm(x.name)===norm(n));
-  for(const s of txt.split(/\r?\n/)){const a=/^\s*\d+\.\s*(.+)$/.exec(s),b=/運転手[：:]\s*(.+?)\s*[／/]\s*助手[：:]\s*(.+?)\s*$/.exec(s);
-    if(a)m=a[1].trim();else if(b){const p=fp(b[1]),x=fm(m),h=fp(b[2]);if(!p)bad.push(b[1]==='未定'?`${m}の運転手が未定`:b[1]);else{if(!x)bad.push(m);const o=out[p.id]??={name:p.name,ms:[],h:''};if(x&&!o.ms.includes(x.id))o.ms.push(x.id);if(h)o.h=h.id}if(!h&&!/^(なし|未定)$/.test(b[2]))bad.push(b[2])}}
-  return{out,bad};
+function parseDispatch(txt){ // 配車表アプリの「文章をコピー」を読む（改行が消えていても読める）
+  const out={},bad=new Set(),open=[];let n=0;
+  const fm=q=>machines().find(x=>norm(full(x))===norm(q))||(l=>l.length===1&&l[0])(machines().filter(x=>norm(x.name)===norm(q))),fp=q=>people().find(x=>norm(x.name)===norm(q));
+  for(const[,m,d,h]of txt.matchAll(/\d+[.．]\s*([^\n]+?)\s*運転手\s*[：:]\s*(.+?)\s*[／/]\s*助手\s*[：:]\s*(.+?)(?=\s*(?:▼|\d+[.．]\s|\n|$))/g)){
+    n++;if(d==='未定'){open.push(m);continue}
+    const p=fp(d),x=fm(m),q=fp(h);
+    if(!p){bad.add(d);continue}
+    const o=out[p.id]??={name:p.name,ms:[],h:''};
+    if(x){if(!o.ms.includes(x.id))o.ms.push(x.id)}else if(m!=='機械未定')bad.add(m);
+    if(q)o.h=q.id;else if(!/^(なし|未定)$/.test(h))bad.add(h);
+  }
+  const dt=/(\d{1,2})月(\d{1,2})日/.exec(txt);
+  return{out,bad:[...bad],open,n,md:dt?`${+dt[1]}月${+dt[2]}日`:''};
 }
 function rosterDlg(){
   const d=day,all=structuredClone(dayRo);let k=Object.keys(all.day).length&&!Object.keys(all.night).length?'day':'night',cur=all[k];const put=p=>{cur=all[k]=p;draw()};
   const cnt=x=>Object.keys(all[x]).length,seg=el('div',{class:'seg shift',style:'margin-top:12px'}),head=()=>seg.replaceChildren(...['day','night'].map(x=>el('button',{'aria-pressed':String(k===x),onclick:()=>{k=x;cur=all[k];msg.textContent='';draw()}},`${SH[x]}（${cnt(x)}人）`)));
-  const list=el('div',{class:'pick'}),msg=el('p',{class:'err'}),ta=el('textarea',{placeholder:'配車表アプリの「文章をコピー」を貼り付け','aria-label':'配車表の文章'});
+  const list=el('div',{class:'pick'}),msg=el('p',{class:'err',role:'alert'}),okm=el('p',{class:'state',role:'status',style:'margin:10px 0 0',hidden:true}),ta=el('textarea',{placeholder:'ここに貼り付け','aria-label':'配車表の文章',oninput:()=>load()});
+  const load=()=>{const{out,bad,open,n,md}=parseDispatch(ta.value),c=Object.keys(out).length,e=[],want=`${pd(d).getMonth()+1}月${pd(d).getDate()}日`;okm.hidden=true;msg.textContent='';if(!ta.value.trim())return;
+    if(!n)e.push('配車表の文章ではないようです。配車表アプリの「文章をコピー」で写した文章を貼ってください（画像は読めません）。');
+    else if(!c&&open.length===n)e.push(`この配車表は、${n}台すべて運転手が「未定」です。配車表で運転手を選んでから、もう一度コピーしてください。`);
+    if(c){put(out);okm.hidden=false;okm.textContent=`${SH[k]}に${c}人を入れました。まだ保存していません。下の「保存する」を押してください。`;if(md&&md!==want)e.push(`貼り付けたのは${md}の配車表です。登録先は${want}で合っていますか`)}
+    if(c&&open.length)e.push(`運転手が未定のため入れていません：${open.join('、')}`);
+    if(bad.length)e.push(`リストに同じ名前がありません：${bad.join('、')}`);
+    msg.textContent=e.join('\n')};
   const draw=()=>{head();list.replaceChildren(...people().map(p=>el('label',{},el('input',{type:'checkbox',checked:!!cur[p.id],onchange:e=>{if(e.target.checked)cur[p.id]={name:p.name,ms:[],h:''};else delete cur[p.id];head()}}),p.name)))};draw();
   dialog(`${long(d)}の出勤予定`,el('p',{class:'hint'},'伝票を出す人（運転手）を選びます。助手は運転手の伝票に含まれるので不要です。昼から続けて夜も出る人は、両方で選びます。'),seg,
     el('div',{class:'acts'},el('button',{onclick:async()=>{const x=k,p=await st.prevRoster(d,x).catch(()=>null);if(k!==x)return;if(p){put(p);msg.textContent=''}else msg.textContent=`前回の${SH[x]}の予定がありません`}},'前回と同じ')),list,
-    ta,el('div',{class:'acts',style:'margin-top:8px'},el('button',{onclick:()=>{const{out,bad}=parseDispatch(ta.value);if(Object.keys(out).length)put(out);msg.textContent=!Object.keys(out).length&&!bad.length?'配車表の文章を読み取れませんでした':bad.length?'リストと一致しません：'+bad.join('、'):''}},'配車表から読み込む')),msg,
+    el('p',{style:'margin-top:14px;font-weight:700'},'配車表アプリから入れる'),el('p',{class:'hint',style:'margin-bottom:6px'},'配車表で「文章をコピー」を押し、下に貼り付けると、上の名前にチェックが入ります。'),ta,okm,msg,
     el('div',{class:'acts'},el('button',{class:'pri big',id:'rosave',onclick:()=>{run(st.saveRoster(d,all),'出勤予定を保存しました');$('dlg').close()}},'保存する'),el('button',{onclick:()=>$('dlg').close()},'やめる')));
 }
 
