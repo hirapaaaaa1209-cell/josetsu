@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>除雪 稼働伝票</title>
+<script>
+/* ============================================================
+   ここに Firebase の設定を貼り付けると本番モードになります。
+   null のままなら「お試しモード」（この端末の中だけに保存）です。
+   例: { apiKey:"...", authDomain:"...", projectId:"...", appId:"..." }
+   ============================================================ */
+window.FIREBASE_CONFIG = {"apiKey":"AIzaSyAAwOA5GjaifWbq83LEIuUYKzdyfshU6KI","authDomain":"josetsu-denpyo.firebaseapp.com","projectId":"josetsu-denpyo","storageBucket":"josetsu-denpyo.firebasestorage.app","messagingSenderId":"733505059105","appId":"1:733505059105:web:dea6380df154a97a582660"};
+window.FIREBASE_SDK = "https://www.gstatic.com/firebasejs/12.0.0/";
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#11161c);--ink:light-dark(#14181d,#f1f3f5);--sub:light-dark(#525c66,#aeb8c2);--line:light-dark(#cfd5da,#39434d);--soft:light-dark(#eef1f4,#1b232c);--blue:#0a4fa3;--link:light-dark(#0a4fa3,#8fc0ff);--field:light-dark(#fff,#1b232c);--yel:#ffcb1f;--red:light-dark(#c01f1f,#ff9b93)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS 1p","Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;overflow-x:clip}
+.in{max-width:1080px;margin:auto;padding-inline:16px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:6px 16px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);font-weight:700;cursor:pointer}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+button.txt{border:0;background:none;color:var(--link);padding-inline:6px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #ff8a00;outline-offset:2px}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
+input:not([type=checkbox]),select,textarea{width:100%;min-height:50px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);padding:4px 10px;font-size:17px;font-weight:700}
+input::placeholder,textarea::placeholder{font-weight:400;color:var(--sub)}
+input[type=checkbox]{width:22px;height:22px;accent-color:#0a4fa3;flex:none}
+option{background:var(--field);color:var(--ink)}
+.demo{background:var(--yel);color:#14181d;font-size:14px;font-weight:700;padding-block:8px}
+header{background:var(--blue);color:#fff;padding-block:12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+h1{font-size:20px;font-weight:800}
+nav{display:flex;gap:4px}
+nav button{background:none;border:0;color:#fff;padding:6px 14px;white-space:nowrap}
+nav button[aria-current=page]{background:#fff;color:#0a4fa3}
+main{padding-block:20px 120px}
+h2{font-size:26px;font-weight:800;line-height:1.25}
+h3{font-size:18px;font-weight:800;margin-top:32px}
+.hint{color:var(--sub);font-size:14px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.dayn{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dayn h2{font-size:clamp(28px,7vw,42px);white-space:nowrap}
+.dayn .ar{width:44px;padding:0;font-size:24px}
+.dayn input{width:170px;min-height:44px;font-size:16px}
+/* 伝票 */
+#form{max-width:640px;margin:auto;border:0;padding:0}
+.f{display:block}.f>span{display:block;font-size:14px;font-weight:700;color:var(--sub);margin-bottom:2px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.g3{display:grid;grid-template-columns:1fr 1fr .6fr;gap:12px}
+.card{border-top:3px solid var(--ink);padding-block:14px 18px;margin-top:20px;display:grid;gap:12px}
+.card .hd{display:flex;gap:8px;align-items:center}
+.card .hd b{font-size:20px;font-weight:800}
+.card .hd .dur{margin-left:auto;font-weight:700}
+.mc{background:var(--yel)!important;border-color:var(--yel)!important;color:#14181d!important}
+.now{display:flex;gap:4px}.now select{padding-inline:6px 0;font-size:16px}.now button{padding:0 8px;flex:none;min-height:50px}
+.unit{position:relative}.unit input{padding-right:34px;text-align:right;font-size:22px}.unit i{position:absolute;right:12px;top:11px;font-style:normal;color:var(--sub);font-weight:700}
+.state{padding:10px 14px;border-radius:6px;background:var(--soft);font-weight:700;margin-bottom:16px}
+.state.wait{background:var(--yel);color:#14181d}
+.big{flex:1 1 100%;min-height:60px;font-size:20px}
+.err{color:var(--red);font-weight:700;white-space:pre-line;margin-top:12px}.err:empty{display:none}
+.hist li button{width:100%;display:flex;gap:12px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;font-weight:500;padding:10px 0}
+.hist li button b{white-space:nowrap;flex:none}.hist li button .st{flex:none}.hist li button .st{margin-left:auto}
+/* 提出状況 */
+.kpi{display:flex;flex-wrap:wrap;gap:12px 36px;margin-top:16px;padding-block:12px;border-block:3px solid var(--ink)}
+.kpi div{white-space:nowrap}.kpi dt{font-size:14px;font-weight:700;color:var(--sub)}.kpi dd{margin:0;font-size:34px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}.kpi small{font-size:16px;font-weight:700;margin-left:2px}
+dl{margin:0}
+.st{display:inline-block;font-size:14px;font-weight:700;border-radius:4px;padding:2px 8px;border:1.5px solid var(--line);white-space:nowrap}
+.st.no{background:#c81e1e;border-color:#c81e1e;color:#fff}.st.work{background:var(--yel);border-color:var(--yel);color:#14181d}.st.sub{background:var(--blue);border-color:var(--blue);color:#fff}
+.ppl{margin-top:8px}
+.ppl>li{display:grid;grid-template-columns:76px 150px minmax(0,1fr) auto;gap:4px 14px;align-items:start;padding-block:12px;border-bottom:1px solid var(--line)}
+.ppl .nm{font-weight:800;font-size:18px}.ppl .nm small{display:block;font-size:14px;font-weight:500;color:var(--sub)}
+.ppl .ln+.ln{margin-top:8px}.ppl .ln b{font-weight:700}.ppl .ln div{font-size:15px}
+.ppl .btn{display:flex;gap:6px;align-items:center}
+.ppl .wn{color:var(--red);font-weight:700;font-size:14px}
+/* 表 */
+.tw{overflow-x:auto;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:14px;color:var(--sub)}th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--bg);font-weight:700}
+.l{text-align:left}tfoot td{border-top:3px solid var(--ink);border-bottom:0;font-weight:800}
+.seg{display:flex;gap:0;margin-top:24px}.seg button{border-radius:0;margin-left:-1.5px}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.shift{margin-top:14px}.shift button{flex:1;min-height:50px;font-size:18px}
+.rng{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.rng .f{width:170px}
+/* リスト */
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}
+textarea{min-height:96px;padding:10px;font-weight:500;font-size:16px}
+.it{border-bottom:1px solid var(--line);padding-block:8px;display:grid;gap:6px;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) 40px}
+.it.p{grid-template-columns:minmax(0,1fr) 40px}
+.it input:not([type=checkbox]),.it select{min-height:42px;font-size:16px}
+.it .sub{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:6px;align-items:center}
+.ck{display:flex;gap:6px;align-items:center;min-height:42px;font-size:14px;white-space:nowrap}
+.it>button{border:0;background:none;padding:0;font-size:18px;color:var(--sub)}
+dialog{width:min(560px,calc(100vw - 24px));max-height:90dvh;border:0;border-radius:10px;padding:20px;background:var(--bg);color:var(--ink);overflow:auto}
+dialog::backdrop{background:#000a}dialog h2{font-size:22px;margin-bottom:8px}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 12px;margin-block:10px}
+.pick label{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:700}
+.rv{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+#join{max-width:420px;margin:8vh auto}
+#toast{position:fixed;inset:auto 16px 20px;margin:auto;max-width:480px;background:#14181d;color:#fff;border:1px solid #59636d;border-radius:8px;padding:10px 16px;min-height:52px;z-index:9;display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:700}
+#toast button{background:none;border:0;color:#ffcb1f;flex:none}
+@media(max-width:700px){
+ nav{width:100%}nav button{flex:1;padding-inline:2px;font-size:15px}
+ .two{grid-template-columns:minmax(0,1fr)}
+ .ppl>li{grid-template-columns:76px minmax(0,1fr)}.ppl .ln-w,.ppl .btn{grid-column:1/-1}
+ .g3{grid-template-columns:1fr 1fr}.g3 .rest{grid-column:1/-1}
+ th,td{padding:9px 6px}th{font-size:13px}th:first-child,td:first-child{padding-left:0;white-space:normal;min-width:84px;line-height:1.35}
+ .kpi{gap:10px 26px}.kpi dd{font-size:28px}
+}
+</style></head><body>
+<div class="demo" id="demo" hidden><div class="in">お試しモード：入力内容はこの端末の中だけに保存されます（名前・機械は見本です）</div></div>
+<header><div class="in top"><h1>除雪 稼働伝票</h1><nav id="nav" aria-label="画面" hidden></nav></div></header>
+<p id="note" class="in" role="status" style="padding-block:20px;font-weight:700">読み込み中…</p>
+
+<main id="join" class="in" hidden><h2>社内コードを入力</h2><p class="hint" id="jh" style="margin-block:6px 14px">管理者から伝えられたコードを入れてください。この端末では次回から不要です。</p>
+<form id="jf"><label class="f"><span>社内コード</span><input id="jc" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p class="err" id="je" role="alert"></p><div class="acts"><button class="pri big">はじめる</button></div></form></main>
+
+<main id="t-input" class="in" hidden></main>
+<main id="t-day" class="in" hidden></main>
+<main id="t-sum" class="in" hidden></main>
+<main id="t-list" class="in" hidden></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden><span id="tm"></span><button id="tu"></button></div>
+
+<script type="module">
+const $=i=>document.getElementById(i);
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){const v=p[a];if(v==null||v===false)continue;if(a==='class')e.className=v;else if(a.startsWith('on'))e[a]=v;else if(a in e&&a!=='list')e[a]=v;else e.setAttribute(a,v)}e.append(...k.flat().filter(x=>x!=null&&x!==false&&x!==0));return e};
+const fill=(b,...k)=>b.replaceChildren(...k.flat().filter(x=>x!=null&&x!==false&&x!==''&&x!==0));
+const p2=n=>String(n).padStart(2,'0'),iso=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`,today=()=>iso(new Date());
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)},plus=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return iso(d)};
+const isDate=s=>/^\d{4}-\d\d-\d\d$/.test(s||'');
+const long=s=>{const d=pd(s);return`${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`};
+const clock=t=>{const d=new Date(t);return`${d.getHours()}:${p2(d.getMinutes())}`};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const nf=n=>(Math.round(n*10)/10).toLocaleString('ja-JP'),hr=m=>(Math.round(m/6)/10).toFixed(1);
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const toM=t=>{const m=/^(\d\d):(\d\d)/.exec(t||'');return m?m[1]*60+ +m[2]:null};
+const span=r=>{const a=toM(r.start),b=toM(r.end);if(a==null||b==null)return null;return[a,b<a?b+1440:b]};
+const mins=r=>{const s=span(r);return s?Math.max(0,s[1]-s[0]-(+r.rest||0)):0};
+const items=o=>Object.entries(o||{}).filter(([,v])=>v&&typeof v==='object').map(([id,v])=>({id,...v})).sort((a,b)=>(a.order||0)-(b.order||0));
+const full=m=>m.name+(m.no?`（${m.no}）`:'');
+const SH={day:'昼勤',night:'夜勤'},RO=x=>({day:x?.day||{},night:x?.night||{}}),guess=t=>{const m=toM(t);return m==null?'':m>=480&&m<1260?'day':'night'}; // 8:00〜20:59開始は昼勤、21:00〜7:59開始は夜勤
+const shiftOf=r=>r.shift||guess(r.rows[0]?.start)||'night';
+const WORKS=['新雪除雪','路面整正','拡幅除雪','運搬排雪','歩道除雪','凍結防止剤散布','待機','その他'];
+
+/* ===== データの保存先（お試し / Firebase） ===== */
+function demoStore(){
+  const K='josetsu-demo-v3',subs=new Set();let d=ls.get(K)||seed();
+  const put=()=>{ls.set(K,d);subs.forEach(f=>f())};
+  addEventListener('storage',e=>{if(e.key===K){d=ls.get(K)||seed();subs.forEach(f=>f())}});
+  const on=f=>{subs.add(f);queueMicrotask(f);return()=>subs.delete(f)};
+  const reps=()=>Object.entries(d.reports).map(([id,r])=>({...structuredClone(r),id}));
+  return{demo:true,uid:'demo',role:'admin',
+    master:cb=>on(()=>cb(structuredClone(d.master))),
+    mine:cb=>on(()=>cb(reps())),
+    range:(a,b,cb)=>on(()=>cb(reps().filter(r=>r.date>=a&&r.date<=b))),
+    roster:(x,cb)=>on(()=>cb(structuredClone(RO(d.rosters[x])))),
+    prevRoster:async(x,s)=>{const k=Object.keys(d.rosters).filter(y=>y<x&&Object.keys(RO(d.rosters[y])[s]).length).sort().at(-1);return k?structuredClone(d.rosters[k][s]):null},
+    saveReport:async(id,r)=>{d.reports[id]=structuredClone(r);put()},
+    setReport:async(id,p)=>{Object.assign(d.reports[id],p);put()},
+    delReport:async id=>{delete d.reports[id];put()},
+    saveRoster:async(x,p)=>{d.rosters[x]={date:x,...p};put()},
+    patchMaster:async p=>{for(const k in p){if(Array.isArray(p[k])){d.master[k]=p[k];continue}d.master[k]??={};for(const i in p[k])p[k][i]===null?delete d.master[k][i]:d.master[k][i]={...d.master[k][i],...p[k][i]}}put()}
+  };
+  function seed(){
+    const t=today(),y=plus(t,-1),M={},P={};
+    [['見本ショベル A','101','タイヤショベル','軽油',true],['見本ショベル B','102','タイヤショベル','軽油',true],['見本グレーダ','201','グレーダ','軽油',true],['見本ロータリ','301','ロータリ','軽油',false],['見本連絡車','401','連絡車','ガソリン',false]].forEach((m,i)=>M['m'+i]={name:m[0],no:m[1],kind:m[2],fuel:m[3],adblue:m[4],order:i});
+    ['見本 一郎','見本 二郎','見本 三郎','見本 四郎','見本 五郎','見本 六郎'].forEach((n,i)=>P['p'+i]={name:n,order:i});
+    const R=(date,p,h,m,s,e,rest,w,fu,ad,st='submitted',c=false)=>({date,ym:date.slice(0,7),uid:'demo',personId:'p'+p,person:P['p'+p].name,helperId:h==null?'':'p'+h,helper:h==null?'':P['p'+h].name,shift:guess(s),rows:[{machineId:'m'+m,machine:full(M['m'+m]),kind:M['m'+m].kind,fuelType:M['m'+m].fuel,start:s,end:e,rest,work:w,fuel:fu,adblue:ad}],note:'',status:st,confirmed:c,createdAt:Date.now(),updatedAt:Date.now()});
+    const reports={a:R(y,0,1,0,'01:00','06:30',30,'新雪除雪',85,8,'submitted',true),b:R(y,2,null,2,'01:00','06:00',0,'路面整正',92.5,10,'submitted',true),c:R(y,3,null,3,'22:00','04:00',60,'拡幅除雪',70,0,'submitted',true),
+      d:R(t,0,1,0,'01:00','05:30',0,'新雪除雪',78,6),e:R(t,2,null,2,'01:30','',0,'路面整正',0,0,'working')};
+    const ro=(...a)=>Object.fromEntries(a.map(([p,m,h])=>['p'+p,{name:P['p'+p].name,ms:['m'+m],h:h==null?'':'p'+h}]));
+    return{master:{machines:M,people:P,works:WORKS},reports,rosters:{[y]:{night:ro([0,0,1],[2,2],[3,3])},[t]:{day:ro([5,4]),night:ro([0,0,1],[2,2],[3,3],[4,1])}}};
+  }
+}
+async function fireStore(cfg){
+  const b=window.FIREBASE_SDK,[A,U,F]=await Promise.all(['app','auth','firestore'].map(x=>import(`${b}firebase-${x}.js`)));
+  const app=A.initializeApp(cfg);let db;
+  try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch{db=F.getFirestore(app)}
+  const auth=U.getAuth(app);
+  if(window.FIREBASE_EMU){U.connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});F.connectFirestoreEmulator(db,'127.0.0.1',8080)}
+  await auth.authStateReady();
+  const user=auth.currentUser||(await U.signInAnonymously(auth)).user;
+  const doc=(...p)=>F.doc(db,...p),col=n=>F.collection(db,n),me=doc('members',user.uid);
+  const map=s=>s.docs.map(x=>({...x.data(),id:x.id,pending:x.metadata.hasPendingWrites})),opt={includeMetadataChanges:true};
+  const S={uid:user.uid,role:null,
+    async load(){const s=await F.getDoc(me);S.role=s.exists()?s.data().role:null;return S.role},
+    async join(code){for(const role of['worker','admin'])try{await F.setDoc(me,{role,code,at:Date.now()});S.role=role;return true}catch(e){if(e.code!=='permission-denied')throw e}return false},
+    master:(cb,no)=>F.onSnapshot(doc('master','list'),s=>cb(s.data()||{},s.metadata.fromCache),no),
+    mine:cb=>{const m=today().slice(0,7),d=pd(m+'-01');d.setMonth(d.getMonth()-1);return F.onSnapshot(F.query(col('reports'),F.where('uid','==',user.uid),F.where('ym','in',[m,iso(d).slice(0,7)])),opt,s=>cb(map(s)),lost)},
+    range:(a,z,cb)=>F.onSnapshot(F.query(col('reports'),F.where('date','>=',a),F.where('date','<=',z)),opt,s=>cb(map(s)),lost),
+    roster:(x,cb)=>F.onSnapshot(doc('rosters',x),s=>cb(RO(s.data())),lost),
+    prevRoster:async(x,k)=>{const s=await F.getDocs(F.query(col('rosters'),F.where('date','<',x),F.orderBy('date','desc'),F.limit(10)));return s.docs.map(q=>RO(q.data())[k]).find(p=>Object.keys(p).length)||null},
+    saveReport:(id,r)=>F.setDoc(doc('reports',id),r),
+    setReport:(id,p)=>F.updateDoc(doc('reports',id),p),
+    delReport:id=>F.deleteDoc(doc('reports',id)),
+    saveRoster:(x,p)=>F.setDoc(doc('rosters',x),{date:x,...p}),
+    patchMaster:p=>{const q={};for(const k in p){if(Array.isArray(p[k])){q[k]=p[k];continue}q[k]={};for(const i in p[k])q[k][i]=p[k][i]===null?F.deleteField():p[k][i]}return F.setDoc(doc('master','list'),q,{merge:true})}
+  };return S;
+}
+const lost=()=>toast('データを受信できなくなりました。ページを開き直してください。');
+
+/* ===== 状態 ===== */
+let st,M={},mine=[],tab='input',day=today(),dayR=null,dayRo=null,from=today().slice(0,8)+'01',to=today(),sumR=null,sumBy='date',un={},toastT;
+const machines=()=>items(M.machines),people=()=>items(M.people),pname=id=>M.people?.[id]?.name||'';
+const works=()=>M.works?.length?M.works:WORKS;
+function toast(m,label,fn){$('tm').textContent=m;$('tu').hidden=!label;$('tu').textContent=label||'';$('tu').onclick=()=>{$('toast').hidden=true;fn?.()};$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,label?9000:6000)}
+const run=(p,ok)=>p.then(()=>ok&&toast(ok)).catch(e=>toast(e?.code==='permission-denied'?'保存できませんでした。確認済みの伝票か、権限がない操作です。':'保存できませんでした。通信を確認してください。'));
+const sub=(k,f)=>{un[k]?.();un[k]=f};
+
+/* ===== 集計 ===== */
+const flat=rs=>rs.flatMap(r=>r.rows.map(w=>({...w,rid:r.id,shift:shiftOf(r),date:r.date,person:r.person,personId:r.personId,helper:r.helper,helperId:r.helperId,status:r.status,confirmed:r.confirmed,note:r.note,min:mins(w)})));
+function total(ws){
+  const t={units:new Set(),min:0,d:0,g:0,a:0};
+  for(const w of ws){if(w.machineId!=='none')t.units.add(w.date+'|'+w.shift+'|'+w.machineId);t.min+=w.min;t[w.fuelType==='ガソリン'?'g':'d']+=+w.fuel||0;t.a+=+w.adblue||0}
+  return{...t,units:t.units.size};
+}
+function group(ws,key){const g=new Map();for(const w of ws)for(const[k,l]of key(w)){if(!g.has(k))g.set(k,{key:k,label:l,ws:[]});g.get(k).ws.push(w)}return[...g.values()].map(x=>({...x,...total(x.ws),days:new Set(x.ws.map(w=>w.date)).size}))}
+function table(rows,cols,foot){return el('div',{class:'tw'},el('table',{},el('thead',{},el('tr',{},cols.map(c=>el('th',{scope:'col'},c[0])))),el('tbody',{},rows.map(r=>el('tr',{},cols.map(c=>el('td',{},String(c[1](r))))))),foot&&el('tfoot',{},el('tr',{},cols.map((c,i)=>el('td',{},i?String((c[2]||c[1])(foot)):'合計'))))))}
+const fuelCols=t=>[['稼働時間',r=>hr(r.min)],['軽油 L',r=>nf(r.d)],...(t.g?[['ガソリン L',r=>nf(r.g)]]:[]),['AdBlue L',r=>nf(r.a)]];
+const kpi=a=>el('dl',{class:'kpi'},a.filter(Boolean).map(([k,v,u])=>el('div',{},el('dt',{},k),el('dd',{},String(v),el('small',{},u)))));
+const stat=r=>r.confirmed?el('span',{class:'st'},'確認済'):r.status==='working'?el('span',{class:'st work'},'作業中'):el('span',{class:'st sub'},'提出済');
+const lineOf=w=>[w.start&&`${w.start.replace(/^0/,'')}〜${w.end?w.end.replace(/^0/,''):''}`,w.end&&`${hr(mins(w))}時間`,w.work].filter(Boolean).join('　');
+const fuelOf=w=>[+w.fuel?`${w.fuelType||'軽油'} ${nf(w.fuel)}L`:'',+w.adblue?`AdBlue ${nf(w.adblue)}L`:''].filter(Boolean).join('・')||'給油なし';
+
+/* ===== 伝票入力 ===== */
+let F=null,dirty=false,formRo=RO(),editing=false,done='';
+const blankRow=o=>({k:uid(),machineId:'',start:'',end:'',rest:0,work:'',fuel:'',adblue:'',...o});
+function newForm(date,personId,shift,fresh){ // 作業中の伝票があれば続き、なければ新しい伝票
+  editing=false;dirty=false;done='';
+  const old=!shift&&!fresh&&personId&&mine.find(r=>r.date===date&&r.personId===personId&&r.status==='working');
+  if(old)return loadForm(old);
+  F={id:'',date,personId,shift:shift||'',shiftSet:!!shift,helperId:'',rows:[blankRow()],note:'',status:'',confirmed:false};
+  watchRoster();
+}
+function loadForm(r){done='';F={...structuredClone(r),shift:shiftOf(r),shiftSet:true,rows:r.rows.map(w=>blankRow({...w,fuel:w.fuel||'',adblue:w.adblue||''}))};dirty=false;watchRoster()}
+let roDate='';
+function watchRoster(){if(roDate===F.date)return prefill();roDate=F.date;formRo=RO();sub('fro',st.roster(F.date,p=>{formRo=p;prefill()}))}
+function prefill(){ // 配車（出勤予定）から機械と助手を自動で入れる
+  if(F.id||dirty||!F.personId)return;
+  if(!F.shiftSet)F.shift=['day','night'].find(k=>formRo[k][F.personId]&&!mine.some(r=>r.date===F.date&&r.personId===F.personId&&shiftOf(r)===k))||'';
+  const a=formRo[F.shift]?.[F.personId],ms=(a?.ms||[]).filter(m=>M.machines?.[m]);
+  F.helperId=a?.h||'';F.rows=ms.length?ms.map(m=>blankRow({machineId:m})):[blankRow()];
+  if(tab==='input')drawInput();
+}
+function touch(){dirty=true;if(!editing)ls.set('josetsu-draft',F)}
+const sel=(v,opts,on,cls)=>{const s=el('select',{class:cls,onchange:()=>on(s.value)},opts.map(([a,b])=>el('option',{value:a},b)));if(v&&!opts.some(o=>o[0]===v))s.append(el('option',{value:v},'（リスト外）'));s.value=v;return s};
+const fld=(t,...k)=>el('label',{class:'f'},el('span',{},t),...k);
+function drawInput(){
+  if(done)return drawDone();
+  const box=$('t-input'),lock=F.confirmed;
+  const saved=editing?(dayR||[]).find(r=>r.id===F.id):mine.find(r=>r.id===F.id);
+  const state=F.id&&saved&&el('p',{class:'state'+(saved.pending?' wait':'')},saved.pending?'未送信：電波が届くと自動で送信します（この画面は開いたままで）':lock?'管理者が確認済みです。修正が必要なときは管理者に連絡してください。':saved.status==='working'?`作業中として送信済み（${clock(saved.updatedAt)}）。終わったら続きを入力して提出してください。`:`提出済み（${clock(saved.updatedAt)}）。直すときは書き換えて再提出してください。`);
+  const same=mine.filter(x=>x.id!==F.id&&x.date===F.date&&x.personId===F.personId);
+  const crew=[['','なし'],...people().filter(p=>p.id!==F.personId).map(p=>[p.id,p.name])];
+  const form=el('div',{id:'form'},
+    el('h2',{},editing?`${F.person||pname(F.personId)}さんの伝票を修正`:'稼働伝票'),
+    editing&&el('button',{class:'txt',type:'button',onclick:()=>{newForm(today(),ls.get('josetsu-me')||'');go('day')}},'修正をやめて提出状況に戻る'),
+    el('div',{style:'height:14px'}),state,F.id&&!editing&&el('div',{class:'acts',style:'margin:0 0 16px'},el('button',{type:'button',id:'next',onclick:nextSlip},'＋ 新しい伝票を書く')),
+    el('div',{class:'g2'},
+      fld('氏名（記入者）',sel(F.personId,[['','選択してください'],...people().map(p=>[p.id,p.name])],v=>{if(editing){F.personId=v;touch();return}if(!st.demo||v)ls.set('josetsu-me',v);if(F.id||!dirty)newForm(F.date,v);else{F.personId=v;touch()}drawInput()})),
+      fld('出動日',el('input',{type:'date',id:'fdate',value:F.date,onchange:e=>pickDate(e.target.value)}))),
+    el('p',{class:'hint',style:'margin-top:4px'},'夜から翌朝まで作業したときは、出動した日を選びます。'),el('div',{id:'ask'}),
+    !editing&&same.length>0&&el('p',{class:'hint',style:'margin-top:8px'},`この日の提出済み：${same.map(brief).join('、')}`),
+    el('fieldset',{disabled:lock,style:'border:0;padding:0;margin:0'},el('div',{class:'seg shift',id:'shift',role:'group','aria-label':'昼勤・夜勤'},Object.entries(SH).map(([k,l])=>el('button',{type:'button','data-s':k,'aria-pressed':String(F.shift===k),onclick:()=>{F.shift=k;F.shiftSet=true;if(F.id||dirty){touch();paintShift()}else prefill()}},l))),el('div',{style:'margin-top:12px'},fld('助手（同乗者）',sel(F.helperId,crew,v=>{F.helperId=v;touch()}))),
+    F.rows.map((r,i)=>rowCard(r,i)),
+    el('div',{class:'acts',style:'margin-top:0'},el('button',{type:'button',onclick:()=>{const l=F.rows.at(-1);F.rows.push(blankRow({start:l.end}));touch();drawInput()}},'＋ 別の機械・作業を追加')),
+    el('div',{style:'margin-top:20px'},fld('備考（故障・苦情・事故など）',el('textarea',{value:F.note,maxLength:500,oninput:e=>{F.note=e.target.value;touch()}}))),
+    el('p',{class:'err',id:'fe',role:'alert'}),
+    !lock&&el('div',{class:'acts'},el('button',{type:'button',class:'pri big',id:'submit',onclick:()=>check('submitted')},F.status==='submitted'?'修正して再提出する':'提出する'),
+      F.status!=='submitted'&&el('button',{type:'button',class:'big',id:'working',onclick:()=>check('working')},F.status==='working'?'作業中のまま更新する':'作業開始だけ送信する'))));
+  const hist=mine.filter(r=>r.personId===F.personId||st.role!=='admin').sort((a,b)=>a.date===b.date?b.createdAt-a.createdAt:a.date<b.date?1:-1).slice(0,10);
+  box.replaceChildren(form,el('div',{style:'max-width:640px;margin:auto'},
+    !editing&&el('h3',{},'最近の伝票'),!editing&&(hist.length?el('ul',{class:'hist'},hist.map(r=>el('li',{},el('button',{onclick:()=>{const f=()=>{loadForm(r);ls.set('josetsu-draft',null);drawInput();scrollTo(0,0)};dirty&&!confirm('入力中の内容を消して、この伝票を開きますか？')||f()}},el('b',{},`${long(r.date)} ${SH[shiftOf(r)]}`),el('span',{},r.rows.map(w=>w.machine).join('、')),r.pending?el('span',{class:'st work'},'未送信'):stat(r))))):el('p',{class:'hint'},'まだありません')),
+    !st.demo&&el('p',{style:'margin-top:32px'},el('button',{class:'txt',onclick:()=>showJoin()},'社内コードを入れ直す'))));
+  askDate();
+}
+const brief=r=>`${SH[shiftOf(r)]} ${(r.rows[0].start||'').replace(/^0/,'')}〜${(r.rows.at(-1).end||'').replace(/^0/,'')}`;
+const paintShift=()=>document.querySelectorAll('#shift button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===F.shift)));
+function nextSlip(){const f=()=>{ls.set('josetsu-draft',null);newForm(today(),F.personId,'',true);drawInput();scrollTo(0,0)};if(!dirty||confirm('修正中の内容を消して、新しい伝票を書きますか？'))f()}
+function drawDone(){
+  const r=mine.find(x=>x.id===done)||F;
+  fill($('t-input'),el('div',{id:'form'},el('h2',{},r.pending?'電波が届くと送信します':'提出しました'),r.pending&&el('p',{class:'state wait',style:'margin-top:12px'},'未送信です。この画面は開いたままにしてください。'),
+    el('p',{style:'margin-top:12px;font-weight:700'},`${long(r.date)}　${SH[shiftOf(r)]}　${r.person}${r.helper?`（助手 ${r.helper}）`:''}`),
+    r.rows.map(w=>el('div',{class:'rv'},el('b',{},w.machine),el('div',{},lineOf(w)),el('div',{},w.machineId==='none'?'':fuelOf(w)))),
+    el('div',{class:'acts',style:'margin-top:24px'},el('button',{class:'pri big',id:'next',onclick:nextSlip},'続けて次の伝票を書く'),!r.confirmed&&el('button',{class:'big',onclick:()=>{done='';drawInput();scrollTo(0,0)}},'この伝票を直す'))));
+}
+function pickDate(v){
+  if(!isDate(v)||v===F.date)return drawInput();
+  const move=()=>{F.date=v;touch();drawInput()},open=()=>{ls.set('josetsu-draft',null);newForm(v,F.personId);drawInput()};
+  if(editing||(!F.id&&dirty))return move();
+  if(!F.id||F.confirmed)return open();
+  dialog('出動日の変更',el('p',{},`開いているのは${long(F.date)}の送信済みの伝票です。`),el('div',{class:'acts'},
+    el('button',{class:'pri big',onclick:()=>{$('dlg').close();open()}},`${long(v)}の伝票を書く`),
+    el('button',{class:'big',onclick:()=>{$('dlg').close();move()}},`この伝票の出動日を${long(v)}に直す`),el('button',{onclick:()=>$('dlg').close()},'やめる')));
+  $('fdate').value=F.date;
+}
+// 出動日＋開始時刻が、今より何分先か
+const ahead=()=>{const a=toM(F.rows[0].start);return a==null?-1:(pd(F.date).getTime()+a*6e4-Date.now())/6e4};
+function askDate(){ // 夜に出動して翌朝に入力したとき
+  const b=$('ask');if(!b)return;const y=plus(F.date,-1),on=!F.confirmed&&F.date===today()&&ahead()>60;
+  fill(b,on&&el('p',{class:'state wait',style:'margin:12px 0 0'},`${long(F.date)}の${F.rows[0].start.replace(/^0/,'')}はまだ来ていません。`,el('button',{type:'button',id:'yday',style:'display:block;margin-top:6px;background:#fff;color:#14181d',onclick:()=>{F.date=y;touch();drawInput()}},`出動日を${long(y)}にする`)));
+}
+function rowCard(r,i){
+  const m=M.machines?.[r.machineId],none=r.machineId==='none',dur=el('span',{class:'dur'});
+  const upd=()=>{const s=span(r);dur.textContent=s?`${hr(mins(r))}時間${s[1]>=1440?'（翌日まで）':''}`:'';if(!i)askDate()};upd();
+  const time=(k,t)=>{ // 15分刻み
+    const[h0,m0]=(r[k]||':').split(':'),L=`${i+1}台目の${t}`,mm=['00','15','30','45'];
+    const h=sel(h0?String(+h0):'',[['','時'],...Array.from({length:24},(_,n)=>[String(n),n+'時'])],()=>set());
+    const m=sel(m0||'',[['','分'],...(m0&&!mm.includes(m0)?[...mm,m0]:mm).map(n=>[n,n+'分'])],()=>set());
+    h.setAttribute('aria-label',L+'（時）');m.setAttribute('aria-label',L+'（分）');
+    const set=()=>{if(h.value&&!m.value)m.value='00';r[k]=h.value?`${p2(h.value)}:${m.value}`:'';if(k==='start'&&!i&&!F.shiftSet){F.shift=guess(r.start);paintShift()}touch();upd()};
+    return el('div',{class:'f'},el('span',{},t),el('div',{class:'now'},h,m,el('button',{type:'button','aria-label':t+'に今の時刻を入れる',onclick:()=>{const d=new Date();let q=Math.round((d.getHours()*60+d.getMinutes())/15)*15;if(q>=1440)q=k==='start'?1425:0;h.value=String(Math.floor(q/60));m.value=p2(q%60);set()}},'今')))};
+  const num=(k,t)=>fld(t,el('div',{class:'unit'},el('input',{type:'text',inputMode:'decimal',autocomplete:'off',placeholder:'0',value:r[k],'data-k':k,oninput:e=>{r[k]=e.target.value;touch()}}),el('i',{},'L')));
+  return el('section',{class:'card'},
+    el('div',{class:'hd'},el('b',{},`${i+1}`),dur,F.rows.length>1&&el('button',{type:'button',class:'txt',onclick:()=>{F.rows.splice(i,1);touch();drawInput()}},'削除')),
+    fld('機械',sel(r.machineId,[['','機械を選択'],...machines().map(x=>[x.id,full(x)]),['none','機械なし（手作業）']],v=>{r.machineId=v;touch();drawInput()},'mc')),
+    el('div',{class:'g3'},time('start','開始'),time('end','終了'),el('div',{class:'rest'},fld('休憩',sel(String(r.rest||0),[0,15,30,45,60,90,120].map(n=>[String(n),n?n+'分':'なし']),v=>{r.rest=+v;touch();upd()})))),
+    fld('作業内容',sel(r.work,[['','選択'],...works().map(w=>[w,w])],v=>{r.work=v;touch()})),
+    !none&&el('div',{class:'g2'},num('fuel',`給油量（${m?.fuel||'軽油'}）`),(!m||m.adblue||+r.adblue)&&num('adblue','AdBlue給油量')));
+}
+const number=v=>{const s=String(v??'').normalize('NFKC').replace(/[,\sLlℓ]/g,'');return s===''?0:/^\d*\.?\d+$|^\d+\.$/.test(s)?+s:NaN};
+function check(status){
+  const e=[],w=[];
+  if(!F.personId)e.push('氏名を選んでください');
+  const rows=F.rows.map((r,i)=>{const n=F.rows.length>1?`${i+1}台目：`:'',o={...r,fuel:number(r.fuel),adblue:number(r.adblue)};delete o.k;
+    if(r.machineId==='none'){o.fuel=0;o.adblue=0}
+    if(!r.machineId)e.push(n+'機械を選んでください');if(!r.start)e.push(n+'開始時刻を入れてください');
+    if(status==='submitted'&&!r.end)e.push(n+'終了時刻を入れてください');
+    const s=span(r);if(s&&s[0]===s[1])e.push(n+'開始と終了が同じ時刻です');else if(s&&s[1]-s[0]<=(+r.rest||0))e.push(n+'休憩が作業時間より長くなっています');
+    if(isNaN(o.fuel))e.push(n+'給油量は数字で入れてください');if(isNaN(o.adblue))e.push(n+'AdBlueは数字で入れてください');
+    if(s&&s[1]-s[0]>960)w.push(n+`稼働時間が${hr(mins(r))}時間です。時刻は合っていますか`);
+    if(o.fuel>400)w.push(n+`給油量が${nf(o.fuel)}Lです。桁は合っていますか`);if(o.adblue>60)w.push(n+`AdBlueが${nf(o.adblue)}Lです。燃料と逆になっていませんか`);
+    const m=M.machines?.[r.machineId];
+    if(m||!o.machine)Object.assign(o,{machine:r.machineId==='none'?'手作業':m?full(m):'',kind:m?.kind||'',fuelType:m?.fuel||'軽油'});
+    return o});
+  if(rows[0].start&&ahead()>(status==='submitted'?15:180))e.push(`${long(F.date)}の${rows[0].start.replace(/^0/,'')}はまだ来ていません。出動日を確認してください`);
+  if(!F.shift)F.shift=guess(rows[0].start);
+  const abs=x=>spans(x).map(p=>p&&p.map(n=>n+Math.round(pd(x.date)/864e5)*1440)).filter(Boolean),now0=abs({date:F.date,rows});
+  const hit=!editing&&mine.find(x=>x.id!==F.id&&x.personId===F.personId&&abs(x).some(p=>now0.some(q=>p[0]<q[1]&&q[0]<p[1])));
+  if(hit)e.push(`提出済みの伝票（${long(hit.date)} ${brief(hit)}）と時間が重なっています`);
+  $('fe').textContent=e.join('\n');if(e.length){$('fe').scrollIntoView({block:'center'});return}
+  const send=()=>{
+    const now=Date.now(),id=F.id||`${F.date}_${F.personId}_${uid()}`;
+    const r={date:F.date,ym:F.date.slice(0,7),uid:F.uid||st.uid,personId:F.personId,shift:F.shift,person:pname(F.personId)||F.person||'',helperId:F.helperId||'',helper:F.helperId?pname(F.helperId)||F.helper||'':'',rows,note:F.note.trim(),status,confirmed:false,createdAt:F.createdAt||now,updatedAt:now};
+    run(st.saveReport(id,r));ls.set('josetsu-draft',null);dirty=false;$('dlg').close();
+    if(editing){newForm(today(),ls.get('josetsu-me')||'');go('day');toast('伝票を修正しました');return}
+    loadForm({...r,id});if(status==='submitted')done=id;drawInput();scrollTo(0,0);if(!done||!navigator.onLine)toast(!navigator.onLine?'圏外のため保存しました。電波が届くと送信します。':status==='submitted'?'提出しました。おつかれさまでした。':'作業開始を送信しました');
+  };
+  if(status==='working')return send();
+  dialog('この内容で提出しますか',el('p',{},`出動日 ${long(F.date)}　${SH[F.shift]}　${pname(F.personId)||F.person}${F.helperId?`（助手 ${pname(F.helperId)}）`:''}`),
+    rows.map(r=>el('div',{class:'rv'},el('b',{},r.machine),el('div',{},lineOf(r)+(r.rest?`（休憩${r.rest}分）`:'')),el('div',{},el('b',{},r.machineId==='none'?'':fuelOf(r))))),
+    w.length&&el('p',{class:'err'},w.join('\n')),
+    el('div',{class:'acts'},el('button',{class:'pri big',id:'ok',onclick:send},'提出する'),el('button',{class:'big',onclick:()=>$('dlg').close()},'戻って直す')));
+}
+function dialog(t,...k){$('dlg').replaceChildren(el('h2',{},t),...k.flat().filter(Boolean));if(!$('dlg').open)$('dlg').showModal()}
+
+/* ===== 提出状況 ===== */
+let yR=[],yRo=RO();
+function openDay(d){day=d;const y=plus(today(),-1);yR=[];yRo=RO();if(d===today()){const u=()=>{if(tab==='day'&&dayR&&dayRo)drawDay()};sub('yr',st.range(y,y,r=>{yR=r;u()}));sub('yro',st.roster(y,p=>{yRo=p;u()}))}else['yr','yro'].forEach(k=>{un[k]?.();delete un[k]});dayR=dayRo=null;sub('dr',st.range(d,d,r=>{dayR=r;if(tab==='day')drawDay();else if(editing&&tab==='input'&&!dirty)drawInput()}));sub('dro',st.roster(d,p=>{dayRo=p;if(tab==='day')drawDay()}));drawDay()}
+// 0時をまたいだ2行目以降は翌日の時刻として扱う
+const spans=r=>{let add=0,prev=-1;return r.rows.map(w=>{const s=span(w);if(!s)return null;if(s[0]+add<prev)add+=1440;prev=s[0]+add;return[s[0]+add,s[1]+add]})};
+function problems(rs){ // 二重計上の疑い
+  const out={},add=(id,t)=>(out[id]??=new Set()).add(t);
+  rs.forEach((a,i)=>rs.slice(i+1).forEach(b=>{
+    if(a.personId===b.personId&&spans(a).some(p=>p&&spans(b).some(q=>q&&p[0]<q[1]&&q[0]<p[1]))){add(a.id,'同じ人の別の伝票と時間が重複');add(b.id,'同じ人の別の伝票と時間が重複')}
+    const A=spans(a),B=spans(b);for(const[j,x]of a.rows.entries())for(const[k,y]of b.rows.entries()){if(x.machineId!==y.machineId||x.machineId==='none')continue;const p=A[j],q=B[k];if(p&&q&&p[0]<q[1]&&q[0]<p[1]){add(a.id,`${x.machine}の時間が${b.person}さんと重複`);add(b.id,`${x.machine}の時間が${a.person}さんと重複`)}}
+  }));return out}
+function drawDay(){
+  const box=$('t-day'),nav=el('div',{class:'dayn'},el('button',{class:'ar','aria-label':'前の日',onclick:()=>openDay(plus(day,-1))},'‹'),el('h2',{},long(day)),el('button',{class:'ar','aria-label':'次の日',onclick:()=>openDay(plus(day,1))},'›'),el('button',{onclick:()=>openDay(today())},'今日'),el('input',{type:'date',value:day,'aria-label':'日付を選ぶ',onchange:e=>isDate(e.target.value)&&openDay(e.target.value)}));
+  if(!dayR||!dayRo)return box.replaceChildren(nav,el('p',{style:'margin-top:20px'},'読み込み中…'));
+  const rs=[...dayR].sort((a,b)=>a.createdAt-b.createdAt),subm=rs.filter(r=>r.status==='submitted'),exp=['day','night'].flatMap(k=>Object.entries(dayRo[k]).map(([id,a])=>[id,a,k]));
+  const has=(id,l,k)=>l.some(r=>(r.personId===id||r.helperId===id)&&shiftOf(r)===k),miss=exp.filter(([id,,k])=>!has(id,rs,k)),ok=exp.filter(([id,,k])=>has(id,subm,k)).length;
+  const ws=flat(rs),t=total(ws),wk=total(flat(rs.filter(r=>r.status==='working'))).units,wn=problems(rs),un1=subm.filter(r=>!r.confirmed&&!wn[r.id]);
+  const nm=([id,a])=>pname(id)||a.name;
+  const y=plus(today(),-1),yw=yR.filter(r=>r.status==='working').length,ym=['day','night'].reduce((n,k)=>n+Object.keys(yRo[k]).filter(id=>!has(id,yR,k)).length,0);
+  const missLi=([id,a,k])=>el('li',{},el('span',{},el('span',{class:'st no'},'未提出')),el('div',{class:'nm'},nm([id,a]),el('small',{},SH[k]+(a.h?`　助手 ${pname(a.h)}`:''))),el('div',{class:'ln-w'},(a.ms||[]).map(m=>M.machines?.[m]).filter(Boolean).map(full).join('、')),el('div',{class:'btn'},el('button',{onclick:()=>{newForm(day,id,k);go('input')}},'代理入力')));
+  const li=r=>el('li',{},el('span',{},stat(r)),el('div',{class:'nm'},r.person,el('small',{},SH[shiftOf(r)]+(r.helper?`　助手 ${r.helper}`:''))),
+    el('div',{class:'ln-w'},r.rows.map(w=>el('div',{class:'ln'},el('b',{},w.machine),el('div',{},lineOf(w)+(w.rest?`（休憩${w.rest}分）`:'')),w.machineId!=='none'&&w.end&&el('div',{},fuelOf(w)))),r.note&&el('div',{class:'ln',style:'white-space:pre-wrap'},'備考：'+r.note),wn[r.id]&&[...wn[r.id]].map(x=>el('div',{class:'wn'},x))),
+    el('div',{class:'btn'},r.status==='submitted'&&el('button',{class:r.confirmed?'':'pri',onclick:()=>run(st.setReport(r.id,{confirmed:!r.confirmed}))},r.confirmed?'確認を取り消す':'確認する'),!r.confirmed&&el('button',{onclick:()=>{loadForm(r);editing=true;go('input')}},'修正'),!r.confirmed&&el('button',{class:'txt',onclick:()=>dialog('この伝票を削除しますか',el('p',{},`${long(r.date)}　${r.person}　${r.rows.map(w=>w.machine).join('、')}`),el('p',{class:'hint'},'元に戻せません。'),el('div',{class:'acts'},el('button',{class:'pri',onclick:()=>{run(st.delReport(r.id),'削除しました');$('dlg').close()}},'削除する'),el('button',{onclick:()=>$('dlg').close()},'やめる')))},'削除')));
+  const gm=group(ws.filter(w=>w.machineId!=='none'),w=>[[w.machineId,w.machine]]),gk=group(ws.filter(w=>w.machineId!=='none'),w=>[[w.kind||'',w.kind||'機種未設定']]);
+  fill(box,nav,
+    day===today()&&(yw||ym)&&el('p',{class:'state wait',style:'margin:14px 0 0'},`${long(y)}に出動した分に、${[yw&&`作業中${yw}枚`,ym&&`未提出${ym}枚`].filter(Boolean).join('・')}があります。`,el('button',{id:'toy',style:'margin-left:8px;background:#fff;color:#14181d',onclick:()=>openDay(y)},'開く')),
+    kpi([exp.length?['提出',`${ok}/${exp.length}`,'枚']:['提出',subm.length,'枚'],['稼働台数',t.units,wk?`台（作業中${wk}）`:'台'],['稼働時間',hr(t.min),'時間'],['軽油',nf(t.d),'L'],t.g&&['ガソリン',nf(t.g),'L'],['AdBlue',nf(t.a),'L']]),
+    el('div',{class:'acts'},el('button',{class:exp.length?'':'pri',onclick:rosterDlg},exp.length?'出勤予定を変更':'出勤予定を登録'),miss.length&&el('button',{onclick:()=>copy(`【除雪伝票 未提出】${long(day)}\n${miss.map(x=>`${nm(x)}（${SH[x[2]]}）`).join('、')}\n入力をお願いします。`)},'未提出者への連絡文をコピー'),un1.length>1&&el('button',{onclick:()=>run(Promise.all(un1.map(r=>st.setReport(r.id,{confirmed:true}))),`${un1.length}枚を確認済みにしました`)},`提出済み${un1.length}枚をまとめて確認`)),
+    !exp.length&&el('p',{class:'hint',style:'margin-top:8px'},'出勤予定を登録すると、未提出の人が表示されます。'),
+    el('ul',{class:'ppl'},miss.map(missLi),rs.map(li)),
+    !miss.length&&!rs.length&&el('p',{style:'margin-top:16px'},'この日の伝票はまだありません。'),
+    ws.length&&[el('h3',{},'機械別'),table(gm,[['機械',r=>r.label],...fuelCols(t)],{...t,min:gm.reduce((n,g)=>n+g.min,0)}),el('h3',{},'機種別の稼働台数'),table(gk,[['機種',r=>r.label],['台数',r=>r.units]],t)]||'');
+}
+const copy=async t=>{try{await navigator.clipboard.writeText(t);toast('コピーしました。LINEなどに貼り付けてください')}catch{dialog('この文章をコピーしてください',el('textarea',{value:t,rows:6}),el('div',{class:'acts'},el('button',{onclick:()=>$('dlg').close()},'閉じる')))}};
+const norm=s=>s.normalize('NFKC').replace(/\s/g,'');
+function parseDispatch(txt){ // 配車表アプリの「文章をコピー」を読む
+  const out={},bad=[];let m='';
+  const fm=n=>machines().find(x=>norm(full(x))===norm(n))||(l=>l.length===1&&l[0])(machines().filter(x=>norm(x.name)===norm(n))),fp=n=>people().find(x=>norm(x.name)===norm(n));
+  for(const s of txt.split(/\r?\n/)){const a=/^\s*\d+\.\s*(.+)$/.exec(s),b=/運転手[：:]\s*(.+?)\s*[／/]\s*助手[：:]\s*(.+?)\s*$/.exec(s);
+    if(a)m=a[1].trim();else if(b){const p=fp(b[1]),x=fm(m),h=fp(b[2]);if(!p)bad.push(b[1]==='未定'?`${m}の運転手が未定`:b[1]);else{if(!x)bad.push(m);const o=out[p.id]??={name:p.name,ms:[],h:''};if(x&&!o.ms.includes(x.id))o.ms.push(x.id);if(h)o.h=h.id}if(!h&&!/^(なし|未定)$/.test(b[2]))bad.push(b[2])}}
+  return{out,bad};
+}
+function rosterDlg(){
+  const d=day,all=structuredClone(dayRo);let k=Object.keys(all.day).length&&!Object.keys(all.night).length?'day':'night',cur=all[k];const put=p=>{cur=all[k]=p;draw()};
+  const cnt=x=>Object.keys(all[x]).length,seg=el('div',{class:'seg shift',style:'margin-top:12px'}),head=()=>seg.replaceChildren(...['day','night'].map(x=>el('button',{'aria-pressed':String(k===x),onclick:()=>{k=x;cur=all[k];msg.textContent='';draw()}},`${SH[x]}（${cnt(x)}人）`)));
+  const list=el('div',{class:'pick'}),msg=el('p',{class:'err'}),ta=el('textarea',{placeholder:'配車表アプリの「文章をコピー」を貼り付け','aria-label':'配車表の文章'});
+  const draw=()=>{head();list.replaceChildren(...people().map(p=>el('label',{},el('input',{type:'checkbox',checked:!!cur[p.id],onchange:e=>{if(e.target.checked)cur[p.id]={name:p.name,ms:[],h:''};else delete cur[p.id];head()}}),p.name)))};draw();
+  dialog(`${long(d)}の出勤予定`,el('p',{class:'hint'},'伝票を出す人（運転手）を選びます。助手は運転手の伝票に含まれるので不要です。昼から続けて夜も出る人は、両方で選びます。'),seg,
+    el('div',{class:'acts'},el('button',{onclick:async()=>{const x=k,p=await st.prevRoster(d,x).catch(()=>null);if(k!==x)return;if(p){put(p);msg.textContent=''}else msg.textContent=`前回の${SH[x]}の予定がありません`}},'前回と同じ')),list,
+    ta,el('div',{class:'acts',style:'margin-top:8px'},el('button',{onclick:()=>{const{out,bad}=parseDispatch(ta.value);if(Object.keys(out).length)put(out);msg.textContent=!Object.keys(out).length&&!bad.length?'配車表の文章を読み取れませんでした':bad.length?'リストと一致しません：'+bad.join('、'):''}},'配車表から読み込む')),msg,
+    el('div',{class:'acts'},el('button',{class:'pri big',id:'rosave',onclick:()=>{run(st.saveRoster(d,all),'出勤予定を保存しました');$('dlg').close()}},'保存する'),el('button',{onclick:()=>$('dlg').close()},'やめる')));
+}
+
+/* ===== 集計 ===== */
+function openSum(){if(from>to)[from,to]=[to,from];sumR=null;sub('sr',st.range(from,to,r=>{sumR=r;if(tab==='sum')drawSum()}));drawSum()}
+function sumRows(){
+  const rs=(sumR||[]).filter(r=>r.status==='submitted'),ws=flat(rs).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0),t=total(ws);let g,cols;
+  if(sumBy==='date'){g=group(ws,w=>[[w.date,long(w.date)]]);cols=[['出動日',r=>r.label],['稼働台数',r=>r.units],...fuelCols(t)]}
+  else if(sumBy==='machine'){const o=new Map(machines().map((m,i)=>[m.id,i]));g=group(ws.filter(w=>w.machineId!=='none'),w=>[[w.machineId,M.machines?.[w.machineId]?full(M.machines[w.machineId]):w.machine]]).sort((a,b)=>(o.get(a.key)??999)-(o.get(b.key)??999));cols=[['機械',r=>r.label],['稼働台数',r=>r.units],...fuelCols(t)]}
+  else{const o=new Map(people().map((p,i)=>[p.id,i]));g=group(ws,w=>[[w.personId,w.person],...(w.helperId?[[w.helperId,w.helper]]:[])]).sort((a,b)=>(o.get(a.key)??999)-(o.get(b.key)??999));cols=[['氏名',r=>r.label],['出勤日数',r=>r.days,()=>g.reduce((n,x)=>n+x.days,0)],...['day','night'].map(k=>{const c=x=>new Set(x.ws.filter(w=>w.shift===k).map(w=>w.rid)).size;return[SH[k]+' 回',c,()=>g.reduce((n,x)=>n+c(x),0)]}),['稼働時間',r=>hr(r.min),()=>hr(g.reduce((n,x)=>n+x.min,0))]]}
+  return{rs,ws,t,g,cols,foot:sumBy==='machine'?{...t,min:g.reduce((n,x)=>n+x.min,0)}:t};
+}
+function csv(name,rows){
+  const c=v=>{let s=String(v??'');if(typeof v==='string'&&/^[=+\-@\t]/.test(s))s="'"+s;return/[",\r\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s};
+  const a=el('a',{href:URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(c).join(',')).join('\r\n')],{type:'text/csv'})),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9e3)}
+function drawSum(){
+  const box=$('t-sum'),d=(v,f)=>el('input',{type:'date',value:v,onchange:e=>{if(isDate(e.target.value)){f(e.target.value);openSum()}}});
+  const mon=n=>{const x=pd(today().slice(0,8)+'01');x.setMonth(x.getMonth()+n);const y=new Date(x.getFullYear(),x.getMonth()+1,0);from=iso(x);to=iso(y);openSum()};
+  const head=[el('div',{class:'rng'},fld('開始日',d(from,v=>from=v)),fld('終了日',d(to,v=>to=v)),el('button',{onclick:()=>mon(0)},'今月'),el('button',{onclick:()=>mon(-1)},'先月'))];
+  if(!sumR)return box.replaceChildren(...head,el('p',{style:'margin-top:20px'},'読み込み中…'));
+  const{rs,ws,t,g,cols,foot}=sumRows(),open=sumR.length-rs.length,unc=rs.filter(r=>!r.confirmed).length;
+  fill(box,...head,
+    kpi([['延べ稼働台数',t.units,'台'],['稼働時間',hr(t.min),'時間'],['軽油',nf(t.d),'L'],t.g&&['ガソリン',nf(t.g),'L'],['AdBlue',nf(t.a),'L']]),
+    el('p',{class:'hint',style:'margin-top:8px'},`提出済み${rs.length}枚の集計です。`+(open?`作業中の${open}枚は含みません。`:'')+(unc?`未確認が${unc}枚あります。`:'')),
+    el('div',{class:'seg'},[['date','日別'],['machine','機械別'],['person','人別']].map(([k,l])=>el('button',{'aria-pressed':String(sumBy===k),onclick:()=>{sumBy=k;drawSum()}},l))),
+    el('p',{class:'hint',style:'margin-top:8px'},'同じ機械を昼勤と夜勤で使った日は2台と数えます。'),
+    sumBy==='person'&&el('p',{class:'hint',style:'margin-top:8px'},'助手として乗った分も含みます。'),
+    g.length?table(g,cols,foot):el('p',{style:'margin-top:16px'},'この期間の提出済み伝票はありません。'),
+    el('div',{class:'acts'},el('button',{disabled:!g.length,onclick:()=>csv(`除雪集計_${{date:'日別',machine:'機械別',person:'人別'}[sumBy]}_${from}_${to}.csv`,[cols.map(c=>c[0]),...g.map(r=>cols.map((c,i)=>i?String(c[1](r)).replace(/,/g,''):sumBy==='date'?r.key:c[1](r)))])},'この表をCSVで保存'),
+      el('button',{disabled:!ws.length,onclick:()=>csv(`除雪伝票明細_${from}_${to}.csv`,[['出動日','昼夜','氏名','助手','機械','機種','開始','終了','休憩(分)','稼働時間(h)','作業内容','燃料','給油量(L)','AdBlue(L)','確認','備考'],...ws.map(w=>[w.date,SH[w.shift],w.person,w.helper,w.machine,w.kind,w.start,w.end,w.rest,Math.round(w.min/60*100)/100,w.work,w.machineId==='none'?'':w.fuelType,w.fuel,w.adblue,w.confirmed?'済':'未',w.note])])},'伝票の明細をCSVで保存')));
+}
+
+/* ===== リスト ===== */
+function drawList(){
+  const box=$('t-list');if(box.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&document.activeElement.type!=='checkbox')return;
+  const pm=(k,id,p)=>run(st.patchMaster({[k]:{[id]:p}})),del=(k,x)=>{const{id,...o}=x;run(st.patchMaster({[k]:{[id]:null}}));toast(`${full(x)}を削除しました（過去の伝票は残ります）`,'元に戻す',()=>pm(k,id,o))};
+  const tx=(v,l,f,ex={})=>el('input',{type:'text',value:v||'','aria-label':l,placeholder:l,onchange:e=>f(e.target.value.trim(),e.target),...ex});
+  const mt=el('textarea',{placeholder:'例：WA150-8,1234,タイヤショベル,軽油','aria-label':'追加する機械'}),pt=el('textarea',{placeholder:'例：山田 太郎','aria-label':'追加する氏名'});
+  const add=(k,ta)=>{const cur=items(M[k]),seen=new Set(cur.map(full));let o=Math.max(0,...cur.map(x=>x.order||0)),n=0;const p={};
+    for(const s of ta.value.split(/\r?\n/)){const c=s.split(/[\t,，、]/).map(x=>x.trim());if(!c[0])continue;const g=/ガソ|レギュ/.test(c[3]||''),v=k==='machines'?{name:c[0],no:c[1]||'',kind:c[2]||'',fuel:g?'ガソリン':'軽油',adblue:c[4]?!/なし|無|×/.test(c[4]):!g}:{name:c[0]};if(seen.has(full(v)))continue;seen.add(full(v));p[uid()+n++]={...v,order:++o}}
+    if(!n)return toast('追加できる新しい行がありません');ta.value='';ta.blur();run(st.patchMaster({[k]:p}),`${n}件追加しました`)};
+  const opts=(k,t,h,def)=>{const ta=el('textarea',{value:(M[k]?.length?M[k]:def).join('\n'),'aria-label':t});return el('section',{},el('h3',{},t),el('p',{class:'hint',style:'margin-bottom:6px'},h),ta,el('div',{class:'acts',style:'margin-top:8px'},el('button',{onclick:()=>{ta.blur();run(st.patchMaster({[k]:[...new Set(ta.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean))]}),'保存しました')}},'保存する')))};
+  box.replaceChildren(el('div',{class:'two'},
+    el('section',{},el('h2',{},'機械'),el('p',{class:'hint',style:'margin-block:6px'},'1行に1台「機械名,車番,機種,燃料,AdBlue」。Excelからそのまま貼り付けできます（機種以降は省略可）'),mt,el('div',{class:'acts',style:'margin-block:8px 16px'},el('button',{class:'pri',onclick:()=>add('machines',mt)},'機械を追加')),
+      el('ul',{},machines().map(x=>el('li',{class:'it'},tx(x.name,'機械名',(v,i)=>v?pm('machines',x.id,{name:v}):i.value=x.name),tx(x.no,'車番',v=>pm('machines',x.id,{no:v})),el('button',{'aria-label':full(x)+'を削除',onclick:()=>del('machines',x)},'×'),
+        el('div',{class:'sub'},tx(x.kind,'機種',v=>pm('machines',x.id,{kind:v})),(s=>{s.setAttribute('aria-label','燃料');return s})(sel(x.fuel||'軽油',[['軽油','軽油'],['ガソリン','ガソリン']],v=>pm('machines',x.id,{fuel:v}))),el('label',{class:'ck'},el('input',{type:'checkbox',checked:!!x.adblue,onchange:e=>pm('machines',x.id,{adblue:e.target.checked})}),'AdBlue')))))),
+    el('section',{},el('h2',{},'人員'),el('p',{class:'hint',style:'margin-block:6px'},'1行に1人。まとめて貼り付けできます'),pt,el('div',{class:'acts',style:'margin-block:8px 16px'},el('button',{class:'pri',onclick:()=>add('people',pt)},'人員を追加')),
+      el('ul',{},people().map(x=>el('li',{class:'it p'},tx(x.name,'氏名',(v,i)=>v?pm('people',x.id,{name:v}):i.value=x.name),el('button',{'aria-label':x.name+'を削除',onclick:()=>del('people',x)},'×')))),
+      opts('works','作業内容の選択肢','1行に1つ',WORKS))));
+}
+
+/* ===== 画面切り替え・起動 ===== */
+const TABS=[['input','伝票入力'],['day','提出状況'],['sum','集計'],['list','リスト']];
+function go(t){
+  if(editing&&t!=='input')newForm(today(),ls.get('josetsu-me')||'');
+  tab=t;$('note').hidden=true;$('toast').hidden=true;$('join').hidden=true;$('nav').hidden=st.role!=='admin';
+  $('nav').replaceChildren(...TABS.map(([k,l])=>el('button',{'aria-current':k===t?'page':null,onclick:()=>go(k)},l)));
+  TABS.forEach(([k])=>$('t-'+k).hidden=k!==t);
+  if(t==='input')drawInput();if(t==='day')dayR?drawDay():openDay(day);if(t==='sum')sumR?drawSum():openSum();if(t==='list')drawList();
+  scrollTo(0,0);
+}
+function showJoin(msg){Object.values(un).forEach(f=>f?.());un={};roDate='';dayR=dayRo=sumR=null;TABS.forEach(([k])=>$('t-'+k).hidden=true);$('nav').hidden=true;$('note').hidden=true;$('join').hidden=false;$('je').textContent=msg||''}
+$('jf').onsubmit=async e=>{e.preventDefault();const c=$('jc').value.trim();if(!c)return;$('je').textContent='確認しています…';
+  try{if(await st.join(c)){$('jc').value='';$('je').textContent='';begin()}else $('je').textContent='コードが違います。'}catch{$('je').textContent='確認できませんでした。通信状況を確認してください。'}};
+function begin(){
+  let first=true;$('note').hidden=false;$('note').textContent='読み込み中…';$('join').hidden=true;
+  sub('m',st.master((m,cache)=>{
+    if(first&&cache&&!m.people)return; M=m;
+    if(first){first=false;
+      sub('mine',st.mine(r=>{const init=!F;mine=r;
+        if(init){const d=ls.get('josetsu-draft'),me=ls.get('josetsu-me')||'';if(d?.rows&&d.date>=plus(today(),-2)&&!mine.find(x=>x.id===d.id&&x.confirmed)){F=d;dirty=true;watchRoster()}else{const w=mine.find(x=>x.status==='working'&&x.personId===me&&x.date>=plus(today(),-1));w?loadForm(w):newForm(today(),me)}go(st.role==='admin'&&!st.demo?'day':'input')}
+        else if(!editing&&F.id&&!dirty){const n=r.find(x=>x.id===F.id);if(n){const k=done;loadForm(n);done=k}if(tab==='input')drawInput()}
+        else if(tab==='input'&&!dirty)drawInput()}));
+      if(F)go(st.role==='admin'?'day':'input');
+    }else{if(tab==='input'&&!dirty&&F)drawInput();if(tab==='day')drawDay();if(tab==='sum')drawSum();if(tab==='list')drawList()}
+  },()=>showJoin('社内コードが変更されたか、まだ登録されていません。もう一度入力してください。')));
+}
+document.addEventListener('visibilitychange',()=>{ // 開いたまま日付が変わったら今日の伝票にする
+  if(!document.hidden&&F&&!dirty&&!editing&&F.status!=='working'&&F.date<today()){newForm(today(),F.personId);if(tab==='input')drawInput()}});
+addEventListener('beforeunload',e=>{if(mine.some(r=>r.pending))e.preventDefault()});
+(async()=>{
+  try{
+    if(!window.FIREBASE_CONFIG){st=demoStore();$('demo').hidden=false;return begin()}
+    st=await fireStore(window.FIREBASE_CONFIG);
+    (await st.load())?begin():showJoin();
+  }catch(e){console.error(e);$('note').textContent='接続できませんでした。通信状況を確認して、ページを開き直してください。'+(e?.code?`（${e.code}）`:'')}
+})();
+</script></body></html>
