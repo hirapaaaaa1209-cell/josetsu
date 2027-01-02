@@ -91,7 +91,7 @@ textarea{min-height:96px;padding:10px;font-weight:500;font-size:16px}
 .it{border-bottom:1px solid var(--line);padding-block:8px;display:grid;gap:6px;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) 40px}
 .it.p{grid-template-columns:minmax(0,1fr) 40px}
 .it input:not([type=checkbox]),.it select{min-height:42px;font-size:16px}
-.it .sub{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:6px;align-items:center}
+.it .sub{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:6px;align-items:center}.it .cks{grid-column:1/-1;display:flex;gap:22px}
 .ck{display:flex;gap:6px;align-items:center;min-height:42px;font-size:14px;white-space:nowrap}
 .it>button{border:0;background:none;padding:0;font-size:18px;color:var(--sub)}
 dialog{width:min(560px,calc(100vw - 24px));max-height:90dvh;border:0;border-radius:10px;padding:20px;background:var(--bg);color:var(--ink);overflow:auto}
@@ -169,7 +169,7 @@ function demoStore(){
   };
   function seed(){
     const t=today(),y=plus(t,-1),M={},P={};
-    [['見本ショベル A','101','タイヤショベル','軽油',true],['見本ショベル B','102','タイヤショベル','軽油',true],['見本グレーダ','201','グレーダ','軽油',true],['見本ロータリ','301','ロータリ','軽油',false],['見本連絡車','401','連絡車','ガソリン',false]].forEach((m,i)=>M['m'+i]={name:m[0],no:m[1],kind:m[2],fuel:m[3],adblue:m[4],order:i});
+    [['見本ショベル A','101','タイヤショベル','軽油',true],['見本ショベル B','102','タイヤショベル','軽油',true],['見本グレーダ','201','グレーダ','軽油',true],['見本ロータリ','301','ロータリ','軽油',false],['見本連絡車','401','連絡車','ガソリン',false]].forEach((m,i)=>M['m'+i]={name:m[0],no:m[1],kind:m[2],fuel:m[3],adblue:m[4],hour:i===2,order:i});
     ['見本 一郎','見本 二郎','見本 三郎','見本 四郎','見本 五郎','見本 六郎'].forEach((n,i)=>P['p'+i]={name:n,order:i});
     const R=(date,p,h,m,s,e,rest,w,fu,ad,st='submitted',c=false)=>({date,ym:date.slice(0,7),uid:'demo',personId:'p'+p,person:P['p'+p].name,helperId:h==null?'':'p'+h,helper:h==null?'':P['p'+h].name,shift:guess(s),rows:[{machineId:'m'+m,machine:full(M['m'+m]),kind:M['m'+m].kind,fuelType:M['m'+m].fuel,start:s,end:e,rest,work:w,fuel:fu,adblue:ad}],note:'',status:st,confirmed:c,createdAt:Date.now(),updatedAt:Date.now()});
     const reports={a:R(y,0,1,0,'01:00','06:30',30,'新雪除雪',85,8,'submitted',true),b:R(y,2,null,2,'01:00','06:00',0,'路面整正',92.5,10,'submitted',true),c:R(y,3,null,3,'22:00','04:00',60,'拡幅除雪',70,0,'submitted',true),
@@ -226,11 +226,14 @@ const fuelCols=t=>[['稼働時間',r=>hr(r.min)],['軽油 L',r=>nf(r.d)],...(t.g
 const kpi=a=>el('dl',{class:'kpi'},a.filter(Boolean).map(([k,v,u])=>el('div',{},el('dt',{},k),el('dd',{},String(v),el('small',{},u)))));
 const stat=r=>r.confirmed?el('span',{class:'st'},'確認済'):r.status==='working'?el('span',{class:'st work'},'作業中'):el('span',{class:'st sub'},'提出済');
 const lineOf=w=>[w.start&&`${w.start.replace(/^0/,'')}〜${w.end?w.end.replace(/^0/,''):''}`,w.end&&`${hr(mins(w))}時間`,w.work].filter(Boolean).join('　');
+// アワーメーター
+const hasH=w=>typeof w.hs==='number'&&typeof w.he==='number',hdiff=w=>hasH(w)?Math.round((w.he-w.hs)*10)/10:0;
+const hourOf=w=>typeof w.hs==='number'||typeof w.he==='number'?`アワー ${typeof w.hs==='number'?w.hs.toFixed(1):'－'}→${typeof w.he==='number'?w.he.toFixed(1):'－'}${hasH(w)?`（${hdiff(w).toFixed(1)}h）`:''}`:'';
 const fuelOf=w=>[+w.fuel?`${w.fuelType||'軽油'} ${nf(w.fuel)}L`:'',+w.adblue?`AdBlue ${nf(w.adblue)}L`:''].filter(Boolean).join('・')||'給油なし';
 
 /* ===== 伝票入力 ===== */
 let F=null,dirty=false,formRo=RO(),editing=false,done='';
-const blankRow=o=>({k:uid(),machineId:'',start:'',end:'',rest:0,work:'',fuel:'',adblue:'',...o});
+const blankRow=o=>({k:uid(),machineId:'',start:'',end:'',rest:0,work:'',hs:'',he:'',fuel:'',adblue:'',...o});
 function newForm(date,personId,shift,fresh){ // 作業中の伝票があれば続き、なければ新しい伝票
   editing=false;dirty=false;done='';
   const old=!shift&&!fresh&&personId&&mine.find(r=>r.date===date&&r.personId===personId&&r.status==='working');
@@ -238,7 +241,7 @@ function newForm(date,personId,shift,fresh){ // 作業中の伝票があれば�
   F={id:'',date,personId,shift:shift||'',shiftSet:!!shift,crew:[],mates:[''],rows:[blankRow()],note:'',status:'',confirmed:false};
   watchRoster();
 }
-function loadForm(r){done='';F={...structuredClone(r),shift:shiftOf(r),shiftSet:true,crew:crewOf(r),mates:crewOf(r).length?crewOf(r).map(c=>c.id):[''],rows:r.rows.map(w=>blankRow({...w,fuel:w.fuel||'',adblue:w.adblue||''}))};dirty=false;watchRoster()}
+function loadForm(r){done='';F={...structuredClone(r),shift:shiftOf(r),shiftSet:true,crew:crewOf(r),mates:crewOf(r).length?crewOf(r).map(c=>c.id):[''],rows:r.rows.map(w=>blankRow({...w,hs:w.hs??'',he:w.he??'',fuel:w.fuel||'',adblue:w.adblue||''}))};dirty=false;watchRoster()}
 let roDate='';
 function watchRoster(){if(roDate===F.date)return prefill();roDate=F.date;formRo=RO();sub('fro',st.roster(F.date,p=>{formRo=p;prefill()}))}
 function prefill(){ // 配車（出勤予定）から機械と助手を自動で入れる
@@ -286,7 +289,7 @@ function drawDone(){
   const r=mine.find(x=>x.id===done)||F;
   fill($('t-input'),el('div',{id:'form'},el('h2',{},r.pending?'電波が届くと送信します':'提出しました'),r.pending&&el('p',{class:'state wait',style:'margin-top:12px'},'未送信です。この画面は開いたままにしてください。'),
     el('p',{style:'margin-top:12px;font-weight:700'},`${long(r.date)}　${SH[shiftOf(r)]}　${r.person}${r.helper?`（助手 ${r.helper}）`:''}`),
-    r.rows.map(w=>el('div',{class:'rv'},el('b',{},w.machine),el('div',{},lineOf(w)),el('div',{},w.machineId==='none'?'':fuelOf(w)))),
+    r.rows.map(w=>el('div',{class:'rv'},el('b',{},w.machine),el('div',{},lineOf(w)),hourOf(w)&&el('div',{},hourOf(w)),el('div',{},w.machineId==='none'?'':fuelOf(w)))),
     el('div',{class:'acts',style:'margin-top:24px'},el('button',{class:'pri big',id:'next',onclick:nextSlip},'続けて次の伝票を書く'),!r.confirmed&&el('button',{class:'big',onclick:()=>{done='';drawInput();scrollTo(0,0)}},'この伝票を直す'))));
 }
 function pickDate(v){
@@ -323,24 +326,30 @@ function rowCard(r,i){
     h.setAttribute('aria-label',L+'（時）');m.setAttribute('aria-label',L+'（分）');
     const set=()=>{if(h.value&&!m.value)m.value='00';r[k]=h.value?`${p2(h.value)}:${m.value}`:'';if(k==='start'&&!i&&!F.shiftSet){F.shift=guess(r.start);paintShift()}touch();upd()};
     return el('div',{class:'f'},el('span',{},t),el('div',{class:'now'},h,m,el('button',{type:'button','aria-label':t+'に今の時刻を入れる',onclick:()=>{const d=new Date();let q=Math.round((d.getHours()*60+d.getMinutes())/15)*15;if(q>=1440)q=k==='start'?1425:0;h.value=String(Math.floor(q/60));m.value=p2(q%60);set()}},'今')))};
-  const num=(k,t)=>fld(t,el('div',{class:'unit'},el('input',{type:'text',inputMode:'decimal',autocomplete:'off',placeholder:'0',value:r[k],'data-k':k,oninput:e=>{r[k]=e.target.value;touch()}}),el('i',{},'L')));
+  const num=(k,t,u='L')=>fld(t,el('div',{class:'unit'},el('input',{type:'text',inputMode:'decimal',autocomplete:'off',placeholder:'0',value:r[k],'data-k':k,oninput:e=>{r[k]=e.target.value;touch()}}),el('i',{},u)));
   return el('section',{class:'card'},
     el('div',{class:'hd'},el('b',{},`${i+1}`),dur,F.rows.length>1&&el('button',{type:'button',class:'txt',onclick:()=>{F.rows.splice(i,1);touch();drawInput()}},'削除')),
-    fld('機械',sel(r.machineId,[['','機械を選択'],...machines().map(x=>[x.id,full(x)]),['none','機械なし（手作業）']],v=>{r.machineId=v;touch();drawInput()},'mc')),
+    fld('機械',sel(r.machineId,[['','機械を選択'],...machines().map(x=>[x.id,full(x)]),['none','機械なし（手作業）']],v=>{if(v!==r.machineId){r.machineId=v;const p=F.rows.slice(0,i).findLast(x=>x.machineId===v&&!blank(x.he));r.hs=p?p.he:'';r.he=''}touch();drawInput()},'mc')),
     el('div',{class:'g3'},time('start','開始'),time('end','終了'),el('div',{class:'rest'},fld('休憩',sel(String(r.rest||0),[0,15,30,45,60,90,120].map(n=>[String(n),n?n+'分':'なし']),v=>{r.rest=+v;touch();upd()})))),
     fld('作業内容',sel(r.work,[['','選択'],...works().map(w=>[w,w])],v=>{r.work=v;touch()})),
+    !none&&(m?.hour||!blank(r.hs)||!blank(r.he))&&el('div',{class:'g2'},num('hs','開始アワー','h'),num('he','終了アワー','h')),
     !none&&el('div',{class:'g2'},num('fuel',`給油量（${m?.fuel||'軽油'}）`),(!m||m.adblue||+r.adblue)&&num('adblue','AdBlue給油量')));
 }
+const blank=v=>v==null||String(v).trim()==='';
 const number=v=>{const s=String(v??'').normalize('NFKC').replace(/[,\sLlℓ]/g,'');return s===''?0:/^\d*\.?\d+$|^\d+\.$/.test(s)?+s:NaN};
 function check(status){
   const e=[],w=[];
   if(!F.personId)e.push('氏名を選んでください');
-  const rows=F.rows.map((r,i)=>{const n=F.rows.length>1?`${i+1}台目：`:'',o={...r,fuel:number(r.fuel),adblue:number(r.adblue)};delete o.k;
-    if(r.machineId==='none'){o.fuel=0;o.adblue=0}
+  const rows=F.rows.map((r,i)=>{const n=F.rows.length>1?`${i+1}台目：`:'',o={...r,fuel:number(r.fuel),adblue:number(r.adblue),hs:blank(r.hs)?null:number(r.hs),he:blank(r.he)?null:number(r.he)};delete o.k;
+    if(r.machineId==='none'){o.fuel=0;o.adblue=0;o.hs=o.he=null}
     if(!r.machineId)e.push(n+'機械を選んでください');if(!r.start)e.push(n+'開始時刻を入れてください');
     if(status==='submitted'&&!r.end)e.push(n+'終了時刻を入れてください');
     const s=span(r);if(s&&s[0]===s[1])e.push(n+'開始と終了が同じ時刻です');else if(s&&s[1]-s[0]<=(+r.rest||0))e.push(n+'休憩が作業時間より長くなっています');
     if(isNaN(o.fuel))e.push(n+'給油量は数字で入れてください');if(isNaN(o.adblue))e.push(n+'AdBlueは数字で入れてください');
+    const hm=M.machines?.[r.machineId]?.hour;
+    if(hm&&status==='submitted'&&(o.hs===null||o.he===null))e.push(n+`${o.hs===null&&o.he===null?'開始アワーと終了アワー':o.hs===null?'開始アワー':'終了アワー'}を入れてください`);
+    if(Number.isNaN(o.hs)||Number.isNaN(o.he))e.push(n+'アワーは数字で入れてください');
+    else if(hasH(o)){if(o.he<o.hs)e.push(n+'終了アワーが開始アワーより小さくなっています');else if(s&&hdiff(o)>(s[1]-s[0])/60+1)w.push(n+`アワーの差が${hdiff(o).toFixed(1)}hで、作業時間より長くなっています。数字は合っていますか`)}
     if(s&&s[1]-s[0]>960)w.push(n+`稼働時間が${hr(mins(r))}時間です。時刻は合っていますか`);
     if(o.fuel>400)w.push(n+`給油量が${nf(o.fuel)}Lです。桁は合っていますか`);if(o.adblue>60)w.push(n+`AdBlueが${nf(o.adblue)}Lです。燃料と逆になっていませんか`);
     const m=M.machines?.[r.machineId];
@@ -361,7 +370,7 @@ function check(status){
   };
   if(status==='working')return send();
   dialog('この内容で提出しますか',el('p',{},`出動日 ${long(F.date)}　${SH[F.shift]}　${pname(F.personId)||F.person}${mates().length?`（助手 ${mates().map(c=>c.name).join('、')}）`:''}`),
-    rows.map(r=>el('div',{class:'rv'},el('b',{},r.machine),el('div',{},lineOf(r)+(r.rest?`（休憩${r.rest}分）`:'')),el('div',{},el('b',{},r.machineId==='none'?'':fuelOf(r))))),
+    rows.map(r=>el('div',{class:'rv'},el('b',{},r.machine),el('div',{},lineOf(r)+(r.rest?`（休憩${r.rest}分）`:'')),hourOf(r)&&el('div',{},hourOf(r)),el('div',{},el('b',{},r.machineId==='none'?'':fuelOf(r))))),
     w.length&&el('p',{class:'err'},w.join('\n')),
     el('div',{class:'acts'},el('button',{class:'pri big',id:'ok',onclick:send},'提出する'),el('button',{class:'big',onclick:()=>$('dlg').close()},'戻って直す')));
 }
@@ -388,7 +397,7 @@ function drawDay(){
   const y=plus(today(),-1),yw=yR.filter(r=>r.status==='working').length,ym=['day','night'].reduce((n,k)=>n+Object.keys(yRo[k]).filter(id=>!has(id,yR,k)).length,0);
   const missLi=([id,a,k])=>el('li',{},el('span',{},el('span',{class:'st no'},'未提出')),el('div',{class:'nm'},nm([id,a]),el('small',{},SH[k]+(a.h?`　助手 ${pname(a.h)}`:''))),el('div',{class:'ln-w'},(a.ms||[]).map(m=>M.machines?.[m]).filter(Boolean).map(full).join('、')),el('div',{class:'btn'},el('button',{onclick:()=>{newForm(day,id,k);go('input')}},'代理入力')));
   const li=r=>el('li',{},el('span',{},stat(r)),el('div',{class:'nm'},r.person,el('small',{},SH[shiftOf(r)]+(r.helper?`　助手 ${r.helper}`:''))),
-    el('div',{class:'ln-w'},r.rows.map(w=>el('div',{class:'ln'},el('b',{},w.machine),el('div',{},lineOf(w)+(w.rest?`（休憩${w.rest}分）`:'')),w.machineId!=='none'&&w.end&&el('div',{},fuelOf(w)))),r.note&&el('div',{class:'ln',style:'white-space:pre-wrap'},'備考：'+r.note),wn[r.id]&&[...wn[r.id]].map(x=>el('div',{class:'wn'},x))),
+    el('div',{class:'ln-w'},r.rows.map(w=>el('div',{class:'ln'},el('b',{},w.machine),el('div',{},lineOf(w)+(w.rest?`（休憩${w.rest}分）`:'')),hourOf(w)&&el('div',{},hourOf(w)),w.machineId!=='none'&&w.end&&el('div',{},fuelOf(w)))),r.note&&el('div',{class:'ln',style:'white-space:pre-wrap'},'備考：'+r.note),wn[r.id]&&[...wn[r.id]].map(x=>el('div',{class:'wn'},x))),
     el('div',{class:'btn'},r.status==='submitted'&&el('button',{class:r.confirmed?'':'pri',onclick:()=>run(st.setReport(r.id,{confirmed:!r.confirmed}))},r.confirmed?'確認を取り消す':'確認する'),!r.confirmed&&el('button',{onclick:()=>{loadForm(r);editing=true;go('input')}},'修正'),!r.confirmed&&el('button',{class:'txt',onclick:()=>dialog('この伝票を削除しますか',el('p',{},`${long(r.date)}　${r.person}　${r.rows.map(w=>w.machine).join('、')}`),el('p',{class:'hint'},'元に戻せません。'),el('div',{class:'acts'},el('button',{class:'pri',onclick:()=>{run(st.delReport(r.id),'削除しました');$('dlg').close()}},'削除する'),el('button',{onclick:()=>$('dlg').close()},'やめる')))},'削除')));
   const gm=group(ws.filter(w=>w.machineId!=='none'),w=>[[w.machineId,w.machine]]),gk=group(ws.filter(w=>w.machineId!=='none'),w=>[[w.kind||'',w.kind||'機種未設定']]);
   fill(box,nav,
@@ -439,7 +448,7 @@ function openSum(){if(from>to)[from,to]=[to,from];sumR=null;sub('sr',st.range(fr
 function sumRows(){
   const rs=(sumR||[]).filter(r=>r.status==='submitted'),ws=flat(rs).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0),t=total(ws);let g,cols;
   if(sumBy==='date'){g=group(ws,w=>[[w.date,long(w.date)]]);cols=[['出動日',r=>r.label],['稼働台数',r=>r.units],...fuelCols(t)]}
-  else if(sumBy==='machine'){const o=new Map(machines().map((m,i)=>[m.id,i]));g=group(ws.filter(w=>w.machineId!=='none'),w=>[[w.machineId,M.machines?.[w.machineId]?full(M.machines[w.machineId]):w.machine]]).sort((a,b)=>(o.get(a.key)??999)-(o.get(b.key)??999));cols=[['機械',r=>r.label],['稼働台数',r=>r.units],...fuelCols(t)]}
+  else if(sumBy==='machine'){const o=new Map(machines().map((m,i)=>[m.id,i]));g=group(ws.filter(w=>w.machineId!=='none'),w=>[[w.machineId,M.machines?.[w.machineId]?full(M.machines[w.machineId]):w.machine]]).sort((a,b)=>(o.get(a.key)??999)-(o.get(b.key)??999));cols=[['機械',r=>r.label],['稼働台数',r=>r.units],...fuelCols(t),...(ws.some(w=>hourOf(w))?[['アワー差 h',r=>{const x=r.ws.filter(hasH);return x.length?x.reduce((n,w)=>n+hdiff(w),0).toFixed(1):'－'},()=>ws.reduce((n,w)=>n+hdiff(w),0).toFixed(1)],['最終アワー',r=>{const x=r.ws.flatMap(w=>[w.hs,w.he]).filter(v=>typeof v==='number');return x.length?Math.max(...x).toFixed(1):'－'},()=>'']]:[])]}
   else{const o=new Map(people().map((p,i)=>[p.id,i]));g=group(ws,w=>[[w.personId,w.person],...w.crew.map(c=>[c.id,c.name])]).sort((a,b)=>(o.get(a.key)??999)-(o.get(b.key)??999));cols=[['氏名',r=>r.label],['出勤日数',r=>r.days,()=>g.reduce((n,x)=>n+x.days,0)],...['day','night'].map(k=>{const c=x=>new Set(x.ws.filter(w=>w.shift===k).map(w=>w.rid)).size;return[SH[k]+' 回',c,()=>g.reduce((n,x)=>n+c(x),0)]}),['稼働時間',r=>hr(r.min),()=>hr(g.reduce((n,x)=>n+x.min,0))]]}
   return{rs,ws,t,g,cols,foot:sumBy==='machine'?{...t,min:g.reduce((n,x)=>n+x.min,0)}:t};
 }
@@ -460,7 +469,7 @@ function drawSum(){
     sumBy==='person'&&el('p',{class:'hint',style:'margin-top:8px'},'助手として乗った分も含みます。'),
     g.length?table(g,cols,foot):el('p',{style:'margin-top:16px'},'この期間の提出済み伝票はありません。'),
     el('div',{class:'acts'},el('button',{disabled:!g.length,onclick:()=>csv(`除雪集計_${{date:'日別',machine:'機械別',person:'人別'}[sumBy]}_${from}_${to}.csv`,[cols.map(c=>c[0]),...g.map(r=>cols.map((c,i)=>i?String(c[1](r)).replace(/,/g,''):sumBy==='date'?r.key:c[1](r)))])},'この表をCSVで保存'),
-      el('button',{disabled:!ws.length,onclick:()=>csv(`除雪伝票明細_${from}_${to}.csv`,[['出動日','昼夜','氏名','助手','機械','機種','開始','終了','休憩(分)','稼働時間(h)','作業内容','燃料','給油量(L)','AdBlue(L)','確認','備考'],...ws.map(w=>[w.date,SH[w.shift],w.person,w.helper,w.machine,w.kind,w.start,w.end,w.rest,Math.round(w.min/60*100)/100,w.work,w.machineId==='none'?'':w.fuelType,w.fuel,w.adblue,w.confirmed?'済':'未',w.note])])},'伝票の明細をCSVで保存')));
+      el('button',{disabled:!ws.length,onclick:()=>csv(`除雪伝票明細_${from}_${to}.csv`,[['出動日','昼夜','氏名','助手','機械','機種','開始','終了','休憩(分)','稼働時間(h)','作業内容','開始アワー','終了アワー','アワー差','燃料','給油量(L)','AdBlue(L)','確認','備考'],...ws.map(w=>[w.date,SH[w.shift],w.person,w.helper,w.machine,w.kind,w.start,w.end,w.rest,Math.round(w.min/60*100)/100,w.work,w.hs,w.he,hasH(w)?hdiff(w):'',w.machineId==='none'?'':w.fuelType,w.fuel,w.adblue,w.confirmed?'済':'未',w.note])])},'伝票の明細をCSVで保存')));
 }
 
 /* ===== リスト ===== */
@@ -474,9 +483,9 @@ function drawList(){
     if(!n)return toast('追加できる新しい行がありません');ta.value='';ta.blur();run(st.patchMaster({[k]:p}),`${n}件追加しました`)};
   const opts=(k,t,h,def)=>{const ta=el('textarea',{value:(M[k]?.length?M[k]:def).join('\n'),'aria-label':t});return el('section',{},el('h3',{},t),el('p',{class:'hint',style:'margin-bottom:6px'},h),ta,el('div',{class:'acts',style:'margin-top:8px'},el('button',{onclick:()=>{ta.blur();run(st.patchMaster({[k]:[...new Set(ta.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean))]}),'保存しました')}},'保存する')))};
   box.replaceChildren(el('div',{class:'two'},
-    el('section',{},el('h2',{},'機械'),el('p',{class:'hint',style:'margin-block:6px'},'1行に1台「機械名,車番,機種,燃料,AdBlue」。Excelからそのまま貼り付けできます（機種以降は省略可）'),mt,el('div',{class:'acts',style:'margin-block:8px 16px'},el('button',{class:'pri',onclick:()=>add('machines',mt)},'機械を追加')),
+    el('section',{},el('h2',{},'機械'),el('p',{class:'hint',style:'margin-block:6px'},'1行に1台「機械名,車番,機種,燃料,AdBlue」。Excelからそのまま貼り付けできます（機種以降は省略可）。「アワーメーター」にチェックした機械は、伝票で開始・終了アワーの入力が必要になります。'),mt,el('div',{class:'acts',style:'margin-block:8px 16px'},el('button',{class:'pri',onclick:()=>add('machines',mt)},'機械を追加')),
       el('ul',{},machines().map(x=>el('li',{class:'it'},tx(x.name,'機械名',(v,i)=>v?pm('machines',x.id,{name:v}):i.value=x.name),tx(x.no,'車番',v=>pm('machines',x.id,{no:v})),el('button',{'aria-label':full(x)+'を削除',onclick:()=>del('machines',x)},'×'),
-        el('div',{class:'sub'},tx(x.kind,'機種',v=>pm('machines',x.id,{kind:v})),(s=>{s.setAttribute('aria-label','燃料');return s})(sel(x.fuel||'軽油',[['軽油','軽油'],['ガソリン','ガソリン']],v=>pm('machines',x.id,{fuel:v}))),el('label',{class:'ck'},el('input',{type:'checkbox',checked:!!x.adblue,onchange:e=>pm('machines',x.id,{adblue:e.target.checked})}),'AdBlue')))))),
+        el('div',{class:'sub'},tx(x.kind,'機種',v=>pm('machines',x.id,{kind:v})),(s=>{s.setAttribute('aria-label','燃料');return s})(sel(x.fuel||'軽油',[['軽油','軽油'],['ガソリン','ガソリン']],v=>pm('machines',x.id,{fuel:v}))),el('div',{class:'cks'},[['adblue','AdBlue'],['hour','アワーメーター']].map(([k,l])=>el('label',{class:'ck'},el('input',{type:'checkbox',checked:!!x[k],onchange:e=>pm('machines',x.id,{[k]:e.target.checked})}),l)))))))),
     el('section',{},el('h2',{},'人員'),el('p',{class:'hint',style:'margin-block:6px'},'1行に1人。まとめて貼り付けできます'),pt,el('div',{class:'acts',style:'margin-block:8px 16px'},el('button',{class:'pri',onclick:()=>add('people',pt)},'人員を追加')),
       el('ul',{},people().map(x=>el('li',{class:'it p'},tx(x.name,'氏名',(v,i)=>v?pm('people',x.id,{name:v}):i.value=x.name),el('button',{'aria-label':x.name+'を削除',onclick:()=>del('people',x)},'×')))),
       opts('works','作業内容の選択肢','1行に1つ',WORKS))));
