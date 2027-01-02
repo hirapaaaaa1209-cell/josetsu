@@ -56,6 +56,7 @@ h3{font-size:18px;font-weight:800;margin-top:32px}
 .card .hd .dur{margin-left:auto;font-weight:700}
 .mc{background:var(--yel)!important;border-color:var(--yel)!important;color:#14181d!important}
 .now{display:flex;gap:4px}.now select{padding-inline:6px 0;font-size:16px}.now button{padding:0 8px;flex:none;min-height:50px}
+.mate{display:flex;gap:8px;margin-bottom:8px}.mate button{flex:none;width:50px;padding:0;font-size:20px}
 .unit{position:relative}.unit input{padding-right:34px;text-align:right;font-size:22px}.unit i{position:absolute;right:12px;top:11px;font-style:normal;color:var(--sub);font-weight:700}
 .state{padding:10px 14px;border-radius:6px;background:var(--soft);font-weight:700;margin-bottom:16px}
 .state.wait{background:var(--yel);color:#14181d}
@@ -143,6 +144,8 @@ const items=o=>Object.entries(o||{}).filter(([,v])=>v&&typeof v==='object').map(
 const full=m=>m.name+(m.no?`（${m.no}）`:'');
 const SH={day:'昼勤',night:'夜勤'},RO=x=>({day:x?.day||{},night:x?.night||{}}),guess=t=>{const m=toM(t);return m==null?'':m>=480&&m<1260?'day':'night'}; // 8:00〜20:59開始は昼勤、21:00〜7:59開始は夜勤
 const shiftOf=r=>r.shift||guess(r.rows[0]?.start)||'night';
+// 同乗者（複数可）。以前の1人だけの伝票もそのまま読める
+const crewOf=r=>Array.isArray(r.crew)?r.crew:r.helperId?[{id:r.helperId,name:r.helper||''}]:[];
 const WORKS=['新雪除雪','路面整正','拡幅除雪','運搬排雪','歩道除雪','凍結防止剤散布','待機','その他'];
 
 /* ===== データの保存先（お試し / Firebase） ===== */
@@ -211,7 +214,7 @@ const run=(p,ok)=>p.then(()=>ok&&toast(ok)).catch(e=>toast(e?.code==='permission
 const sub=(k,f)=>{un[k]?.();un[k]=f};
 
 /* ===== 集計 ===== */
-const flat=rs=>rs.flatMap(r=>r.rows.map(w=>({...w,rid:r.id,shift:shiftOf(r),date:r.date,person:r.person,personId:r.personId,helper:r.helper,helperId:r.helperId,status:r.status,confirmed:r.confirmed,note:r.note,min:mins(w)})));
+const flat=rs=>rs.flatMap(r=>r.rows.map(w=>({...w,rid:r.id,shift:shiftOf(r),date:r.date,person:r.person,personId:r.personId,helper:r.helper,crew:crewOf(r),status:r.status,confirmed:r.confirmed,note:r.note,min:mins(w)})));
 function total(ws){
   const t={units:new Set(),min:0,d:0,g:0,a:0};
   for(const w of ws){if(w.machineId!=='none')t.units.add(w.date+'|'+w.shift+'|'+w.machineId);t.min+=w.min;t[w.fuelType==='ガソリン'?'g':'d']+=+w.fuel||0;t.a+=+w.adblue||0}
@@ -232,17 +235,17 @@ function newForm(date,personId,shift,fresh){ // 作業中の伝票があれば�
   editing=false;dirty=false;done='';
   const old=!shift&&!fresh&&personId&&mine.find(r=>r.date===date&&r.personId===personId&&r.status==='working');
   if(old)return loadForm(old);
-  F={id:'',date,personId,shift:shift||'',shiftSet:!!shift,helperId:'',rows:[blankRow()],note:'',status:'',confirmed:false};
+  F={id:'',date,personId,shift:shift||'',shiftSet:!!shift,crew:[],mates:[''],rows:[blankRow()],note:'',status:'',confirmed:false};
   watchRoster();
 }
-function loadForm(r){done='';F={...structuredClone(r),shift:shiftOf(r),shiftSet:true,rows:r.rows.map(w=>blankRow({...w,fuel:w.fuel||'',adblue:w.adblue||''}))};dirty=false;watchRoster()}
+function loadForm(r){done='';F={...structuredClone(r),shift:shiftOf(r),shiftSet:true,crew:crewOf(r),mates:crewOf(r).length?crewOf(r).map(c=>c.id):[''],rows:r.rows.map(w=>blankRow({...w,fuel:w.fuel||'',adblue:w.adblue||''}))};dirty=false;watchRoster()}
 let roDate='';
 function watchRoster(){if(roDate===F.date)return prefill();roDate=F.date;formRo=RO();sub('fro',st.roster(F.date,p=>{formRo=p;prefill()}))}
 function prefill(){ // 配車（出勤予定）から機械と助手を自動で入れる
   if(F.id||dirty||!F.personId)return;
   if(!F.shiftSet)F.shift=['day','night'].find(k=>formRo[k][F.personId]&&!mine.some(r=>r.date===F.date&&r.personId===F.personId&&shiftOf(r)===k))||'';
   const a=formRo[F.shift]?.[F.personId],ms=(a?.ms||[]).filter(m=>M.machines?.[m]);
-  F.helperId=a?.h||'';F.rows=ms.length?ms.map(m=>blankRow({machineId:m})):[blankRow()];
+  F.mates=[a?.h||''];F.rows=ms.length?ms.map(m=>blankRow({machineId:m})):[blankRow()];
   if(tab==='input')drawInput();
 }
 function touch(){dirty=true;if(!editing)ls.set('josetsu-draft',F)}
@@ -254,7 +257,6 @@ function drawInput(){
   const saved=editing?(dayR||[]).find(r=>r.id===F.id):mine.find(r=>r.id===F.id);
   const state=F.id&&saved&&el('p',{class:'state'+(saved.pending?' wait':'')},saved.pending?'未送信：電波が届くと自動で送信します（この画面は開いたままで）':lock?'管理者が確認済みです。修正が必要なときは管理者に連絡してください。':saved.status==='working'?`作業中として送信済み（${clock(saved.updatedAt)}）。終わったら続きを入力して提出してください。`:`提出済み（${clock(saved.updatedAt)}）。直すときは書き換えて再提出してください。`);
   const same=mine.filter(x=>x.id!==F.id&&x.date===F.date&&x.personId===F.personId);
-  const crew=[['','なし'],...people().filter(p=>p.id!==F.personId).map(p=>[p.id,p.name])];
   const form=el('div',{id:'form'},
     el('h2',{},editing?`${F.person||pname(F.personId)}さんの伝票を修正`:'稼働伝票'),
     editing&&el('button',{class:'txt',type:'button',onclick:()=>{newForm(today(),ls.get('josetsu-me')||'');go('day')}},'修正をやめて提出状況に戻る'),
@@ -264,7 +266,7 @@ function drawInput(){
       fld('出動日',el('input',{type:'date',id:'fdate',value:F.date,onchange:e=>pickDate(e.target.value)}))),
     el('p',{class:'hint',style:'margin-top:4px'},'夜から翌朝まで作業したときは、出動した日を選びます。'),el('div',{id:'ask'}),
     !editing&&same.length>0&&el('p',{class:'hint',style:'margin-top:8px'},`この日の提出済み：${same.map(brief).join('、')}`),
-    el('fieldset',{disabled:lock,style:'border:0;padding:0;margin:0'},el('div',{class:'seg shift',id:'shift',role:'group','aria-label':'昼勤・夜勤'},Object.entries(SH).map(([k,l])=>el('button',{type:'button','data-s':k,'aria-pressed':String(F.shift===k),onclick:()=>{F.shift=k;F.shiftSet=true;if(F.id||dirty){touch();paintShift()}else prefill()}},l))),el('div',{style:'margin-top:12px'},fld('助手（同乗者）',sel(F.helperId,crew,v=>{F.helperId=v;touch()}))),
+    el('fieldset',{disabled:lock,style:'border:0;padding:0;margin:0'},el('div',{class:'seg shift',id:'shift',role:'group','aria-label':'昼勤・夜勤'},Object.entries(SH).map(([k,l])=>el('button',{type:'button','data-s':k,'aria-pressed':String(F.shift===k),onclick:()=>{F.shift=k;F.shiftSet=true;if(F.id||dirty){touch();paintShift()}else prefill()}},l))),mateBox(),
     F.rows.map((r,i)=>rowCard(r,i)),
     el('div',{class:'acts',style:'margin-top:0'},el('button',{type:'button',onclick:()=>{const l=F.rows.at(-1);F.rows.push(blankRow({start:l.end}));touch();drawInput()}},'＋ 別の機械・作業を追加')),
     el('div',{style:'margin-top:20px'},fld('備考（故障・苦情・事故など）',el('textarea',{value:F.note,maxLength:500,oninput:e=>{F.note=e.target.value;touch()}}))),
@@ -303,6 +305,14 @@ function askDate(){ // 夜に出動して翌朝に入力したとき
   const b=$('ask');if(!b)return;const y=plus(F.date,-1),on=!F.confirmed&&F.date===today()&&ahead()>60;
   fill(b,on&&el('p',{class:'state wait',style:'margin:12px 0 0'},`${long(F.date)}の${F.rows[0].start.replace(/^0/,'')}はまだ来ていません。`,el('button',{type:'button',id:'yday',style:'display:block;margin-top:6px;background:#fff;color:#14181d',onclick:()=>{F.date=y;touch();drawInput()}},`出動日を${long(y)}にする`)));
 }
+function mateBox(){
+  const set=(i,v)=>{F.mates[i]=v;touch();drawInput()},used=F.mates.filter(Boolean),left=people().some(p=>p.id!==F.personId&&!used.includes(p.id));
+  return el('div',{id:'mates',style:'margin-top:12px'},el('div',{class:'f'},el('span',{},used.length>1?`助手（同乗者）${used.length}人`:'助手（同乗者）')),
+    F.mates.map((v,i)=>{const s=sel(v,[['',i?'選択してください':'なし'],...people().filter(p=>p.id===v||(p.id!==F.personId&&!used.includes(p.id))).map(p=>[p.id,p.name])],x=>set(i,x));s.setAttribute('aria-label',`同乗者${i+1}人目`);
+      return el('div',{class:'mate'},s,F.mates.length>1&&el('button',{type:'button','aria-label':`同乗者${i+1}人目を外す`,onclick:()=>{F.mates.splice(i,1);touch();drawInput()}},'×'))}),
+    F.mates[0]&&F.mates.at(-1)&&left&&el('button',{type:'button',id:'addmate',onclick:()=>{F.mates.push('');touch();drawInput()}},'＋ 同乗者を追加'));
+}
+const mates=()=>[...new Set(F.mates)].filter(id=>id&&id!==F.personId).map(id=>({id,name:pname(id)||F.crew.find(c=>c.id===id)?.name||''}));
 function rowCard(r,i){
   const m=M.machines?.[r.machineId],none=r.machineId==='none',dur=el('span',{class:'dur'});
   const upd=()=>{const s=span(r);dur.textContent=s?`${hr(mins(r))}時間${s[1]>=1440?'（翌日まで）':''}`:'';if(!i)askDate()};upd();
@@ -343,14 +353,14 @@ function check(status){
   if(hit)e.push(`提出済みの伝票（${long(hit.date)} ${brief(hit)}）と時間が重なっています`);
   $('fe').textContent=e.join('\n');if(e.length){$('fe').scrollIntoView({block:'center'});return}
   const send=()=>{
-    const now=Date.now(),id=F.id||`${F.date}_${F.personId}_${uid()}`;
-    const r={date:F.date,ym:F.date.slice(0,7),uid:F.uid||st.uid,personId:F.personId,shift:F.shift,person:pname(F.personId)||F.person||'',helperId:F.helperId||'',helper:F.helperId?pname(F.helperId)||F.helper||'':'',rows,note:F.note.trim(),status,confirmed:false,createdAt:F.createdAt||now,updatedAt:now};
+    const now=Date.now(),cw=mates(),id=F.id||`${F.date}_${F.personId}_${uid()}`;
+    const r={date:F.date,ym:F.date.slice(0,7),uid:F.uid||st.uid,personId:F.personId,shift:F.shift,person:pname(F.personId)||F.person||'',crew:cw,helperId:cw[0]?.id||'',helper:cw.map(c=>c.name).join('、'),rows,note:F.note.trim(),status,confirmed:false,createdAt:F.createdAt||now,updatedAt:now};
     run(st.saveReport(id,r));ls.set('josetsu-draft',null);dirty=false;$('dlg').close();
     if(editing){newForm(today(),ls.get('josetsu-me')||'');go('day');toast('伝票を修正しました');return}
     loadForm({...r,id});if(status==='submitted')done=id;drawInput();scrollTo(0,0);if(!done||!navigator.onLine)toast(!navigator.onLine?'圏外のため保存しました。電波が届くと送信します。':status==='submitted'?'提出しました。おつかれさまでした。':'作業開始を送信しました');
   };
   if(status==='working')return send();
-  dialog('この内容で提出しますか',el('p',{},`出動日 ${long(F.date)}　${SH[F.shift]}　${pname(F.personId)||F.person}${F.helperId?`（助手 ${pname(F.helperId)}）`:''}`),
+  dialog('この内容で提出しますか',el('p',{},`出動日 ${long(F.date)}　${SH[F.shift]}　${pname(F.personId)||F.person}${mates().length?`（助手 ${mates().map(c=>c.name).join('、')}）`:''}`),
     rows.map(r=>el('div',{class:'rv'},el('b',{},r.machine),el('div',{},lineOf(r)+(r.rest?`（休憩${r.rest}分）`:'')),el('div',{},el('b',{},r.machineId==='none'?'':fuelOf(r))))),
     w.length&&el('p',{class:'err'},w.join('\n')),
     el('div',{class:'acts'},el('button',{class:'pri big',id:'ok',onclick:send},'提出する'),el('button',{class:'big',onclick:()=>$('dlg').close()},'戻って直す')));
@@ -372,7 +382,7 @@ function drawDay(){
   const box=$('t-day'),nav=el('div',{class:'dayn'},el('button',{class:'ar','aria-label':'前の日',onclick:()=>openDay(plus(day,-1))},'‹'),el('h2',{},long(day)),el('button',{class:'ar','aria-label':'次の日',onclick:()=>openDay(plus(day,1))},'›'),el('button',{onclick:()=>openDay(today())},'今日'),el('input',{type:'date',value:day,'aria-label':'日付を選ぶ',onchange:e=>isDate(e.target.value)&&openDay(e.target.value)}));
   if(!dayR||!dayRo)return box.replaceChildren(nav,el('p',{style:'margin-top:20px'},'読み込み中…'));
   const rs=[...dayR].sort((a,b)=>a.createdAt-b.createdAt),subm=rs.filter(r=>r.status==='submitted'),exp=['day','night'].flatMap(k=>Object.entries(dayRo[k]).map(([id,a])=>[id,a,k]));
-  const has=(id,l,k)=>l.some(r=>(r.personId===id||r.helperId===id)&&shiftOf(r)===k),miss=exp.filter(([id,,k])=>!has(id,rs,k)),ok=exp.filter(([id,,k])=>has(id,subm,k)).length;
+  const has=(id,l,k)=>l.some(r=>(r.personId===id||crewOf(r).some(c=>c.id===id))&&shiftOf(r)===k),miss=exp.filter(([id,,k])=>!has(id,rs,k)),ok=exp.filter(([id,,k])=>has(id,subm,k)).length;
   const ws=flat(rs),t=total(ws),wk=total(flat(rs.filter(r=>r.status==='working'))).units,wn=problems(rs),un1=subm.filter(r=>!r.confirmed&&!wn[r.id]);
   const nm=([id,a])=>pname(id)||a.name;
   const y=plus(today(),-1),yw=yR.filter(r=>r.status==='working').length,ym=['day','night'].reduce((n,k)=>n+Object.keys(yRo[k]).filter(id=>!has(id,yR,k)).length,0);
@@ -430,7 +440,7 @@ function sumRows(){
   const rs=(sumR||[]).filter(r=>r.status==='submitted'),ws=flat(rs).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0),t=total(ws);let g,cols;
   if(sumBy==='date'){g=group(ws,w=>[[w.date,long(w.date)]]);cols=[['出動日',r=>r.label],['稼働台数',r=>r.units],...fuelCols(t)]}
   else if(sumBy==='machine'){const o=new Map(machines().map((m,i)=>[m.id,i]));g=group(ws.filter(w=>w.machineId!=='none'),w=>[[w.machineId,M.machines?.[w.machineId]?full(M.machines[w.machineId]):w.machine]]).sort((a,b)=>(o.get(a.key)??999)-(o.get(b.key)??999));cols=[['機械',r=>r.label],['稼働台数',r=>r.units],...fuelCols(t)]}
-  else{const o=new Map(people().map((p,i)=>[p.id,i]));g=group(ws,w=>[[w.personId,w.person],...(w.helperId?[[w.helperId,w.helper]]:[])]).sort((a,b)=>(o.get(a.key)??999)-(o.get(b.key)??999));cols=[['氏名',r=>r.label],['出勤日数',r=>r.days,()=>g.reduce((n,x)=>n+x.days,0)],...['day','night'].map(k=>{const c=x=>new Set(x.ws.filter(w=>w.shift===k).map(w=>w.rid)).size;return[SH[k]+' 回',c,()=>g.reduce((n,x)=>n+c(x),0)]}),['稼働時間',r=>hr(r.min),()=>hr(g.reduce((n,x)=>n+x.min,0))]]}
+  else{const o=new Map(people().map((p,i)=>[p.id,i]));g=group(ws,w=>[[w.personId,w.person],...w.crew.map(c=>[c.id,c.name])]).sort((a,b)=>(o.get(a.key)??999)-(o.get(b.key)??999));cols=[['氏名',r=>r.label],['出勤日数',r=>r.days,()=>g.reduce((n,x)=>n+x.days,0)],...['day','night'].map(k=>{const c=x=>new Set(x.ws.filter(w=>w.shift===k).map(w=>w.rid)).size;return[SH[k]+' 回',c,()=>g.reduce((n,x)=>n+c(x),0)]}),['稼働時間',r=>hr(r.min),()=>hr(g.reduce((n,x)=>n+x.min,0))]]}
   return{rs,ws,t,g,cols,foot:sumBy==='machine'?{...t,min:g.reduce((n,x)=>n+x.min,0)}:t};
 }
 function csv(name,rows){
@@ -491,7 +501,7 @@ function begin(){
     if(first&&cache&&!m.people)return; M=m;
     if(first){first=false;
       sub('mine',st.mine(r=>{const init=!F;mine=r;
-        if(init){const d=ls.get('josetsu-draft'),me=ls.get('josetsu-me')||'';if(d?.rows&&d.date>=plus(today(),-2)&&!mine.find(x=>x.id===d.id&&x.confirmed)){F=d;dirty=true;watchRoster()}else{const w=mine.find(x=>x.status==='working'&&x.personId===me&&x.date>=plus(today(),-1));w?loadForm(w):newForm(today(),me)}go(st.role==='admin'&&!st.demo?'day':'input')}
+        if(init){const d=ls.get('josetsu-draft'),me=ls.get('josetsu-me')||'';if(d?.rows&&d.date>=plus(today(),-2)&&!mine.find(x=>x.id===d.id&&x.confirmed)){F={...d,crew:crewOf(d),mates:d.mates||[d.helperId||'']};dirty=true;watchRoster()}else{const w=mine.find(x=>x.status==='working'&&x.personId===me&&x.date>=plus(today(),-1));w?loadForm(w):newForm(today(),me)}go(st.role==='admin'&&!st.demo?'day':'input')}
         else if(!editing&&F.id&&!dirty){const n=r.find(x=>x.id===F.id);if(n){const k=done;loadForm(n);done=k}if(tab==='input')drawInput()}
         else if(tab==='input'&&!dirty)drawInput()}));
       if(F)go(st.role==='admin'?'day':'input');
